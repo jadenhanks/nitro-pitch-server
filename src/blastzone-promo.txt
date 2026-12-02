@@ -1,10 +1,9 @@
 // "New game" card for Blast Zone (blastzone.bio, the same developer's new browser shooter) under the main menu buttons:
 // two screenshots that swap every few seconds, a line about the game and a Play free button (opens in a new tab).
-// The X hides it until the next visit. Hidden on short phone screens, where the menu has no room for it.
+// It always shows (no close button). Hidden on short phone screens, where the menu has no room for it.
 (() => {
   const nav = document.querySelector("#home .nav");
   if (!nav) return;
-  try { if (sessionStorage.getItem("np-bz-hide") === "1") return; } catch {}
   const css = document.createElement("style");
   css.textContent = `
 #npBz{position:relative;display:block;width:100%;margin-top:6px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#16244a,#0b1430);box-shadow:inset 0 0 0 1px rgba(255,170,60,.55),0 10px 26px rgba(0,0,0,.4);color:#e8eeff;text-decoration:none;transform:skewX(-6deg);transform-origin:bottom left}
@@ -19,7 +18,6 @@
 #npBz small{display:block;color:#9fb0d4;font-size:12px;line-height:1.3}#npBz small em{font-style:normal;font-weight:700;color:#ffb21e}
 #npBz .bzgo{flex:none;padding:8px 12px;border-radius:7px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 12px/1 var(--ui,sans-serif);letter-spacing:.08em;text-transform:uppercase}
 #npBz:hover .bzgo,#npBz:focus-visible .bzgo{filter:brightness(1.1)}
-#npBz .bzx{position:absolute;top:6px;right:8px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:24px;cursor:pointer;z-index:2;transform:none}
 @media (max-height:560px),(max-width:760px){#npBz{display:none}}`;
   document.head.append(css);
   const a = document.createElement("a");
@@ -27,9 +25,6 @@
   a.setAttribute("aria-label", "New game: Blast Zone, a free multiplayer browser shooter. Send feedback in Blast Zone saying you are from Nitro Pitch to get free stuff. Opens in a new tab.");
   a.innerHTML = '<div class="bzimg"><img src="/images/blastzone-squad.webp" alt="" loading="lazy"><img src="/images/blastzone-maps.webp" alt="" loading="lazy"><span class="bztag">New game</span></div>'
     + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small>Our new free 3D shooter. Send feedback in Blast Zone saying you\'re from Nitro Pitch and get <em>free stuff</em>!</small></div><span class="bzgo">Play free</span></div>';
-  const x = document.createElement("button"); x.type = "button"; x.className = "bzx"; x.textContent = "×"; x.setAttribute("aria-label", "Hide the Blast Zone card");
-  x.onclick = e => { e.preventDefault(); e.stopPropagation(); a.remove(); try { sessionStorage.setItem("np-bz-hide", "1"); } catch {} };
-  a.append(x);
   const last = [...nav.querySelectorAll(".nb")].pop();
   if (last) last.after(a); else nav.append(a);
   setInterval(() => { if (a.isConnected && !document.hidden) a.classList.toggle("alt"); }, 4000);
