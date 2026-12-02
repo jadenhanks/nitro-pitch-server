@@ -30,6 +30,14 @@ import margay from "./margay.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    "before": "const _gz = new V3();\nfunction arenaSDF(p, out, pad = 0) {",
+    "after": "const _gz = new V3(), _wk = new V3(), WALL_K = 400 * UU;\nfunction arenaSDF(p, out, pad = 0) {"
+  },
+  {
+    "before": "  let dv = Infinity, vn = null;\n  for (const s of hoopsOn ? HVERT : dropOn ? DVERT : VERT) {\n    if (s.kind === \"end\" && inMouth) continue;\n    const d = s.n.dot(p) - s.d;\n    if (d < dv) { dv = d; vn = s.n; }\n  }",
+    "after": "  let dv = Infinity, vn = null, d2 = Infinity, vn2 = null;\n  for (const s of hoopsOn ? HVERT : dropOn ? DVERT : VERT) {\n    if (s.kind === \"end\" && inMouth) continue;\n    const d = s.n.dot(p) - s.d;\n    if (d < dv) { d2 = dv; vn2 = vn; dv = d; vn = s.n; } else if (d < d2) { d2 = d; vn2 = s.n; }\n  }\n  // corners: where two walls meet, blend them into a rounded corner (smooth min) instead of a sharp crease, so a ball\n  // rolling into a corner (or up the floor ramp there) turns smoothly instead of being kicked when the nearest wall flips\n  if (vn2 && d2 - dv < WALL_K && vn.dot(vn2) > -0.2) { const h = (WALL_K - (d2 - dv)) / WALL_K, w = 0.5 * h; _wk.copy(vn).multiplyScalar(1 - w).addScaledVector(vn2, w).normalize(); dv -= h * h * WALL_K / 4; vn = _wk; }"
+  },
+  {
     "before": "<script src=\"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js\"></script>",
     "after": "<script src=\"/vendor/three-0.158.0.min.js\"></script>\n<script>if (typeof THREE === \"undefined\") document.write('<script src=\"https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js\"><\\/script>');</script>"
   },
@@ -103,7 +111,7 @@ const patches = [
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112008;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112009;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -175,7 +183,7 @@ const patches = [
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.69\",\n  \"title\": \"Update 5.69: Admin tools\",\n  \"notes\": [\n    \"Admin: the Players list now shows everyone who has ever signed in, most recently played first, with a Profile button.\",\n    \"Admin: deleting a clan now says why if it can't, and removes the clan's invite code too.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.70\",\n  \"title\": \"Update 5.70: Smoother corners\",\n  \"notes\": [\n    \"The arena corners are now rounded in the physics: a ball rolling into a corner turns smoothly instead of getting kicked in a weird direction.\",\n    \"Cars driving through the corners feel smoother too.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",

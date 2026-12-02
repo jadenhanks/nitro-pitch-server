@@ -93,7 +93,7 @@ test('the release build number matches in the game, version.txt and the build he
   const build=html.match(/const BUILD = (\d+);/)[1];
   assert.equal((await read('public/version.txt')).trim(),build);
   assert.match(await read('src/worker.js'),new RegExp('"X-Nitropitch-Build", "'+build+'"'));
-  assert.match(html,/const PATCH_NOTES = \{\n  "v": "5\.6\d"/);
+  assert.match(html,/const PATCH_NOTES = \{\n  "v": "5\.\d+"/);
   for(const fn of ['checkVersion','noteBuild','showUpdateBar'])assert.match(html,new RegExp('function '+fn+'\\('),fn+' refresh popup kept');
 });
 
