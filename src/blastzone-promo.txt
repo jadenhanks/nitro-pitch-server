@@ -16,7 +16,7 @@
 #npBz .bzrow{display:flex;align-items:center;gap:10px;padding:9px 12px 10px}
 #npBz .bztxt{flex:1;min-width:0}
 #npBz b{display:block;font-family:var(--display,"Russo One",sans-serif);font-size:17px;font-weight:400;letter-spacing:.04em}
-#npBz small{display:block;color:#9fb0d4;font-size:12px;line-height:1.3}
+#npBz small{display:block;color:#9fb0d4;font-size:12px;line-height:1.3}#npBz small em{font-style:normal;font-weight:700;color:#ffb21e}
 #npBz .bzgo{flex:none;padding:8px 12px;border-radius:7px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 12px/1 var(--ui,sans-serif);letter-spacing:.08em;text-transform:uppercase}
 #npBz:hover .bzgo,#npBz:focus-visible .bzgo{filter:brightness(1.1)}
 #npBz .bzx{position:absolute;top:6px;right:8px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:15px;line-height:24px;cursor:pointer;z-index:2;transform:none}
@@ -24,9 +24,9 @@
   document.head.append(css);
   const a = document.createElement("a");
   a.id = "npBz"; a.href = "https://blastzone.bio/?ref=nitropitch"; a.target = "_blank"; a.rel = "noopener";
-  a.setAttribute("aria-label", "New game: Blast Zone, a free multiplayer browser shooter. Opens in a new tab.");
+  a.setAttribute("aria-label", "New game: Blast Zone, a free multiplayer browser shooter. Send feedback in Blast Zone saying you are from Nitro Pitch to get free stuff. Opens in a new tab.");
   a.innerHTML = '<div class="bzimg"><img src="/images/blastzone-squad.webp" alt="" loading="lazy"><img src="/images/blastzone-maps.webp" alt="" loading="lazy"><span class="bztag">New game</span></div>'
-    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small>Our new free 3D shooter. 37 maps, 12 blasters, ranked 1v1.</small></div><span class="bzgo">Play free</span></div>';
+    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small>Our new free 3D shooter. Send feedback in Blast Zone saying you\'re from Nitro Pitch and get <em>free stuff</em>!</small></div><span class="bzgo">Play free</span></div>';
   const x = document.createElement("button"); x.type = "button"; x.className = "bzx"; x.textContent = "×"; x.setAttribute("aria-label", "Hide the Blast Zone card");
   x.onclick = e => { e.preventDefault(); e.stopPropagation(); a.remove(); try { sessionStorage.setItem("np-bz-hide", "1"); } catch {} };
   a.append(x);
