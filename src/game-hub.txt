@@ -1,0 +1,222 @@
+// ---------- all our games, together (website only) ----------
+// Nitro Pitch, Blast Zone, REDLINE and Last1Standing share one "Players online" list and one chat. The Blast Zone
+// server (blastzone.bio) is the meeting point: we send it who's playing here (every 20 s), read everyone in the
+// other games from its online list, and mirror its game chat into the lobby chat. Lobby chat messages you send
+// also go there (with your Firebase log-in, so nobody can post under your name). The Links button lists all games.
+(() => {
+  const HUB = "https://blastzone.bio/api";
+  const GAMES = {
+    blastzone: { name: "Blast Zone", short: "BZ", url: "https://blastzone.bio", color: "#ffb21e", blurb: "3D multiplayer shooter" },
+    redline: { name: "REDLINE", short: "RL", url: "https://blastzone.bio/redline/", color: "#ff4d5e", blurb: "Motorcycle traffic runs" },
+    nitro: { name: "Nitro Pitch", short: "NP", url: "https://nitropitch.app", color: "#4fc3ff", blurb: "Rocket car soccer" },
+    l1s: { name: "Last1Standing", short: "L1S", url: "https://last1standing.fun", color: "#a6e36f", blurb: "Idle tower defense" }
+  };
+  const ORDER = ["blastzone", "redline", "nitro", "l1s"];
+  const css = document.createElement("style");
+  css.textContent = `
+.hub-g{display:inline-block;padding:0 5px;margin-right:5px;border-radius:4px;color:#0b1020;font:900 10px/16px var(--ui,sans-serif);vertical-align:1px}
+.lk-list a .hub-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:#0b1020;font:900 12px/1 var(--ui,sans-serif)}
+.lk-h{margin:12px 0 0;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9fb0d4}
+.hub-ol{margin-top:6px;padding-top:6px;border-top:1px solid rgba(150,180,255,.18)}
+.hub-ol>b{display:block;margin:2px 4px 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9fb0d4}
+.hub-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px}
+.hub-row:hover{background:rgba(255,255,255,.04)}
+.hub-row .lv{flex:none;min-width:30px;text-align:center;padding:2px 4px;border-radius:6px;background:rgba(255,255,255,.1);font-weight:800;font-size:12px}
+.hub-row .nm{min-width:0;flex:1;display:grid}
+.hub-row .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hub-row .nm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.hub-row .nm small i{font-style:normal;font-weight:400;color:#9fb0d4}
+.hub-row .gst{font-size:11px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.1);color:#9fb0d4;margin-left:5px;font-weight:400}`;
+  document.head.append(css);
+
+  const gid = (() => { try { let g = localStorage.getItem("np-hub-id"); if (!g) { g = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); localStorage.setItem("np-hub-id", g); } return g; } catch { return Math.random().toString(36).slice(2, 14); } })();
+  const token = async () => { try { const u = window.firebase && firebase.apps && firebase.apps.length && firebase.auth().currentUser; return u ? await u.getIdToken() : null; } catch { return null; } };
+  const post = async (path, body, keepalive) => fetch(HUB + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: !!keepalive, signal: keepalive ? undefined : AbortSignal.timeout(8000) });
+
+  // ---- presence: show up in every game's Players online
+  const activity = () => {
+    if (mode === "menu") return searchQ() ? "Searching for a match" : "In the menus";
+    return mode === "offline" ? "Playing offline" : "In a match";
+  };
+  let lastAct = "", lastBeat = 0;
+  async function beat(force) {
+    if (document.hidden) return;
+    const a = activity(), now = Date.now();
+    if (!force && (a === lastAct ? now - lastBeat < 20000 : now - lastBeat < 4000)) return;
+    lastAct = a; lastBeat = now;
+    try { await post("/hub/presence", { game: "nitro", token: await token(), gid, name: me.name, level: myLevel(), activity: a }); } catch {}
+  }
+  setInterval(beat, 2000); setTimeout(() => beat(true), 1500);
+  const leave = () => { token().then(t => post("/hub/presence", { game: "nitro", token: t, gid, leave: true }, true)).catch(() => {}); };
+  window.addEventListener("pagehide", leave);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); else { lastBeat = 0; beat(true); } });
+
+  // ---- Players online: the people in the other games, under the Nitro Pitch players
+  let others = [], hidden = 0;
+  const box = document.createElement("div"); box.className = "hub-ol";
+  function statusOf(p) {
+    const g = GAMES[p.game] || GAMES.blastzone;
+    let what = p.activity || "";
+    if (!p.game || p.game === "blastzone") what = p.status === "playing" ? (p.server && p.server.private ? "In a private room" : [p.server && p.server.name, p.server && p.server.modeName].filter(Boolean).join(" · ") || "In a match") : "In the menus";
+    return { g, what };
+  }
+  function drawOthers() {
+    box.innerHTML = "";
+    const t = h("b", "", "Other games (" + others.length + ")"); box.append(t);
+    if (!others.length) box.append(h("div", "none", "Nobody is playing our other games right now."));
+    for (const p of others) {
+      const { g, what } = statusOf(p), row = h("div", "hub-row"), nm = h("div", "nm"), name = h("b", "", p.name);
+      if (p.guest) name.append(h("span", "gst", "guest"));
+      const st = h("small", ""); st.style.color = g.color; st.append("● Playing " + g.name + " ", h("i", "", what ? "· " + what : ""));
+      nm.append(name, st); row.append(h("span", "lv", String(p.level || 1)), nm); row.title = p.name + " · " + g.name; box.append(row);
+    }
+    if (hidden > 0) box.append(h("div", "none", "+ " + hidden + " with hidden online status"));
+    place();
+  }
+  function place() {
+    const ol = $("onlineList"); if (!ol) return;
+    if (ol.lastChild !== box) ol.append(box);
+    try { $("onlineN").textContent = lobbyPlayers().length + others.length; } catch {}
+  }
+  async function loadOthers() {
+    try {
+      const r = await fetch(HUB + "/online", { signal: AbortSignal.timeout(8000), cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      others = (Array.isArray(d.players) ? d.players : []).filter(p => p && typeof p.name === "string" && p.game !== "nitro" && p.status !== "nitro").slice(0, 150)
+        .map(p => ({ ...p, name: cleanName(p.name).slice(0, 20) || "Player", level: Math.max(1, Math.min(9999, p.level | 0)) }));
+      hidden = d.hidden | 0;
+      drawOthers();
+    } catch {}
+  }
+  const _renderParty = renderParty;
+  renderParty = function () { const r = _renderParty.apply(this, arguments); place(); return r; };
+  setInterval(() => { if (!document.hidden && screen === "home" && mode === "menu") loadOthers(); }, 15000);
+  setInterval(() => { if (!document.hidden && !$("onlinePop").hidden) loadOthers(); }, 5000);
+  setTimeout(loadOthers, 2500);
+
+  // ---- one chat for all games: the other games' messages show in the lobby chat with a game tag
+  let chatV = -1, chatBusy = false;
+  async function pullChat() {
+    if (chatBusy || document.hidden) return;
+    chatBusy = true;
+    try {
+      const r = await fetch(HUB + "/hub/chat?v=" + chatV, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d.same || !Array.isArray(d.msgs)) return;
+      chatV = d.v;
+      let added = 0;
+      for (const m of d.msgs) {
+        if (!m || m.game === "nitro" || typeof m.id !== "string" || typeof m.text !== "string" || !GAMES[m.game]) continue;
+        const k = "hub:" + m.id.slice(0, 24);
+        if (lchat.keys.has(k)) continue;
+        lchat.keys.add(k);
+        const tx = lchatText(m.text); if (!tx) continue;
+        const at = Math.min(+m.t || Date.now(), Date.now());
+        lchatAdd({ k, ui: "", ct: "", cc: "", nm: cleanName(String(m.name || "Player")).slice(0, 20) || "Player", lv: clamp(m.lvl | 0, 1, 9999), rb: -1, tx, ts: at, at, me: false, hub: m.game });
+        added++;
+      }
+      if (added) { if (!lchat.atBottom) lchat.unread += added; lchat.key = ""; lchatRender(); }
+    } catch {} finally { chatBusy = false; }
+  }
+  setInterval(() => { if (screen === "home" && mode === "menu") pullChat(); }, 3500);
+  setInterval(() => { if (!(screen === "home" && mode === "menu")) pullChat(); }, 20000);
+  setTimeout(pullChat, 1200);
+  // rows from the other games: a coloured game tag, and the name says where they play instead of opening stats
+  const _lchatRow = lchatRow;
+  lchatRow = function (m) {
+    const fresh = !lchat.nodes.has(m.k), el = _lchatRow(m);
+    if (fresh && m.hub && GAMES[m.hub]) {
+      const g = GAMES[m.hub], tag = h("span", "hub-g", g.short); tag.style.background = g.color; tag.title = "From " + g.name;
+      const tx = el.querySelector(".lc-tx"), nm = el.querySelector(".lc-nm");
+      if (tx) tx.prepend(tag);
+      if (nm) { nm.title = m.nm + " is playing " + g.name; nm.onclick = () => toast(m.nm + " is chatting from " + g.name); }
+      el.title = m.nm + " · " + g.name + " · Level " + m.lv;
+    }
+    return el;
+  };
+  // your lobby chat messages also go to the other games
+  const form = $("lchatForm"), _send = form.onsubmit;
+  form.onsubmit = function (e) {
+    const tab = lchat.tab || "lobby", before = lchat.mine.length ? lchat.mine[lchat.mine.length - 1][0] : null;
+    const r = _send.call(this, e);
+    const last = lchat.mine[lchat.mine.length - 1];
+    if (tab === "lobby" && last && last[0] !== before) {
+      token().then(t => t && post("/hub/chat", { game: "nitro", token: t, text: last[2], level: myLevel() })).then(res => {
+        if (res && !res.ok) res.json().then(d => { if (res.status === 403 && d && d.error) lchatNote(d.error, true); }).catch(() => {});
+      }).catch(() => {});
+    }
+    return r;
+  };
+  const ph = () => { const i = $("lchatIn"); if (i && i.placeholder === "Message everyone online") i.placeholder = "Message everyone in all our games"; };
+  const _lchatRender = lchatRender;
+  lchatRender = function () { const r = _lchatRender.apply(this, arguments); ph(); return r; };
+
+
+  // ---- chat dock (like Blast Zone's): a Chat button bottom-right on the main menu; it opens a small chat panel
+  {
+    const dk = document.createElement("style");
+    dk.textContent = `
+#npDock{position:fixed;z-index:30;right:max(24px,env(safe-area-inset-right,0px));bottom:max(46px,env(safe-area-inset-bottom,0px))}
+#npDock .np-chatbtn{height:44px;padding:0 18px;font-size:15px}
+#npDock .np-chatbtn>span{display:flex;align-items:center;gap:8px}
+#npDock .np-chatbtn .ic{width:20px;height:20px}
+#npDock .np-un{min-width:20px;padding:0 6px;border-radius:4px;background:#f43f5e;color:#fff;font:800 12px/20px var(--ui,sans-serif);font-style:normal}
+#npDock .np-un:empty{display:none}
+#npDock>.panel.lchat{display:none;width:360px;height:440px;max-width:calc(100vw - 32px);max-height:70vh;flex-direction:column;background:rgba(9,15,32,.96);box-shadow:inset 0 0 0 2px rgba(120,170,255,.45),0 4px 0 rgba(3,10,30,.5),0 18px 44px rgba(0,0,0,.5);border-radius:12px;overflow:hidden}
+#npDock.open>.panel.lchat{display:flex}#npDock.open .np-chatbtn{display:none}
+#npDock>.panel.lchat .ph{display:flex;align-items:center;gap:6px}
+#npDock>.panel.lchat .lc-wrap{flex:1 1 0!important;height:auto!important;min-height:0}
+#npDock .np-min{margin-left:4px;width:30px;height:30px;display:grid;place-items:center;border-radius:6px;background:transparent;border:0;color:#cfdcff;cursor:pointer;font-size:18px;line-height:1}
+#npDock .np-min:hover{background:rgba(255,255,255,.1)}
+@media (max-width:760px){#npDock>.panel.lchat{width:calc(100vw - 24px);height:min(440px,60vh)}}`;
+    document.head.append(dk);
+    const panel = $("lchat"), home = $("home");
+    if (panel && home) {
+      const dock = document.createElement("div"); dock.id = "npDock";
+      const btn = h("button", "sbtn pri np-chatbtn"); btn.type = "button"; btn.setAttribute("aria-label", "Open chat");
+      const inner = h("span"), un = h("em", "np-un", "");
+      inner.append(icon("chat"), h("b", "", "Chat"), un); btn.append(inner);
+      const min = h("button", "np-min", "⌄"); min.type = "button"; min.title = "Minimise"; min.setAttribute("aria-label", "Minimise chat");
+      const ph = panel.querySelector(".ph"); if (ph) ph.append(min);
+      dock.append(btn, panel); home.append(dock);
+      let unread = 0; const T0 = Date.now();
+      const setOpen = on => {
+        dock.classList.toggle("open", on);
+        if (on) { unread = 0; un.textContent = ""; lchat.atBottom = true; lchat.key = ""; lchatRender(); const l = $("lchatList"); l.scrollTop = l.scrollHeight; }
+      };
+      btn.onclick = () => setOpen(true);
+      min.onclick = () => setOpen(false);
+      const _add = lchatAdd;
+      lchatAdd = function (m) {
+        const r = _add.apply(this, arguments);
+        if (!dock.classList.contains("open") && m && !m.me && !m.clan && m.at > T0 && lchat.msgs.includes(m)) { unread++; un.textContent = unread > 99 ? "99+" : String(unread); }
+        return r;
+      };
+    }
+  }
+
+  // ---- Links: all our games, then the other addresses of Nitro Pitch
+  $("linksBtn").onclick = () => {
+    const list = $("linksList"); list.innerHTML = "";
+    const here = location.hostname;
+    const add = (url, title, sub, badge, mark) => {
+      const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
+      const t = h("span"); t.append(h("b", "", title), h("small", "", sub));
+      a.append(badge, t); if (mark) a.append(h("em", "", "You're here"));
+      list.append(a);
+    };
+    list.append(h("div", "lk-h", "Our games: one online list and one chat"));
+    for (const id of ORDER) {
+      const g = GAMES[id], b = h("span", "hub-ic", g.short); b.style.background = g.color;
+      add(g.url + (id === "blastzone" ? "/?ref=nitropitch" : ""), g.name, g.blurb + " · " + g.url.replace("https://", "").replace(/\/$/, ""), b, id === "nitro" && here === "nitropitch.app");
+    }
+    list.append(h("div", "lk-h", "Other Nitro Pitch links"));
+    for (const host of GAME_LINKS) add("https://" + host + "/", host.split(".")[0], host, icon("link"), here === host);
+    setTxt("linksTitle", "Links");
+    { const intro = $("linksPop").querySelector(".cf-box > p"); if (intro) intro.textContent = "All our games, and every address Nitro Pitch is on (if one is slow or blocked, try another):"; }
+    $("linksPop").hidden = false;
+    if (navByKey) { const a = list.querySelector("a"); if (a) a.focus(); }
+  };
+})();
