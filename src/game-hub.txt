@@ -240,6 +240,26 @@
     if (tab === "lobby" && last && last[0] !== before) sendHub(last[2], "nitro");
     return r;
   };
+  // bad words, in every tab: the Blast Zone server is asked first. A bad word is never sent and gives a strike:
+  // 2 warnings, then muted 5 minutes, 1 hour, 1 day and then for good (the same for all 4 games)
+  {
+    const _submit = form.onsubmit;
+    let checking = false;
+    const checkChat = raw => token().then(t => post("/hub/check", { game: "nitro", token: t || undefined, text: raw, bad: lchatFilter(raw) !== raw }))
+      .then(res => res.ok ? res.json() : { ok: true }).catch(() => ({ ok: true }));   // can't reach the server: the filter still hides bad words
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      if (checking) return;
+      const raw = lchatClean($("lchatIn").value);
+      if (!raw || !lchatCanSend() || muteLeft(myUid()) > 0) return _submit.call(this, e);
+      checking = true;
+      checkChat(raw).then(d => {
+        checking = false;
+        if (d && d.ok === false) { $("lchatIn").value = ""; lchatNote(d.error || "You can't send that.", true); toast(d.error || "You can't send that."); return; }
+        _submit.call(form, { preventDefault() {} });
+      });
+    };
+  }
 
   // ---- chat dock (like Blast Zone's): a Chat button bottom-right on the main menu; it opens a small chat panel
   {
