@@ -206,3 +206,11 @@ test('private messages: delivered to the other account, filtered, counted unread
  const t=await f.call('pm-thread',{with:'a'},'b');assert.equal(t.msgs.length,1);assert.equal(t.msgs[0][0],'a');
  assert.equal((await f.call('pm-inbox',{},'b')).unread,0);assert.equal((await f.call('pm-inbox')).peers[0].unread,0);
 });
+test('crossover gift pays once per account: XP, pass XP and three rare drops',async()=>{
+ const f=await fixture({xp:0,dlv:1});const a=await f.call('load');
+ assert.equal((await f.call('crossover',{id:'xo-bad',from:'nope'})).status,400);
+ const r=await f.call('crossover',{id:'xo-1',from:'blastzone'});assert.equal(r.status,200);assert.equal(r.claimed,true);
+ assert.equal(r.profile.xp-a.profile.xp>=10000,true);assert.deepEqual(r.drops,[4,5,6]);for(const x of [4,5,6])assert(r.profile.drops.includes(x));
+ const again=await f.call('crossover',{id:'xo-2',from:'l1s'});assert.equal(again.claimed,false);assert.equal(again.profile.xp,r.profile.xp);
+ const other=await f.call('crossover',{id:'xo-3',from:'redline'},'b');assert.equal(other.claimed,true);
+});

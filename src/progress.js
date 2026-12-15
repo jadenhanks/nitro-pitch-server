@@ -60,6 +60,8 @@ export function awardMatch(p,e,now=Date.now(),averages=[500,500],random=Math.ran
  p.ab=null;const drops=E.grantLevelDrops();
  return {snow,before,after:levelInfo(p.xp),xpGain:lines.reduce((s,l)=>s+l[1],0),lines,kind:e.kind,rank,mid:e.mid,pass:{from:passFrom,tiers,px},quests,drops,extraDrops,clanContribution:{xp:(e.won?100:0)+20*st[1],wins:e.won?1:0,goals:st[1],cvw:0,cvl:0}};
 }
+/** Crossover gift (see the 'crossover' action): XP, Rocket Pass XP and three drops (rarity 4, 5 and 6). */
+export const CROSSOVER={xp:10000,px:5000,drops:[4,5,6]};
 export async function progressFetch(req,env){
  const url=new URL(req.url);if(!url.pathname.startsWith('/api/progress'))return null;
  try{
@@ -286,6 +288,12 @@ export class Progress extends DurableObject{
    result={taken:true,own:q.own};
   }else if(b.action==='holiday-drop'){const got=openChristmasDrop(p,catalog,()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,now);if(!got)throw new ApiError('You have no Christmas Drops to open',409);result={got};
   }else if(b.action==='advent'){const got=claimAdvent(p,catalog,now,b.day);if(!got)throw new ApiError('That door can\u2019t be opened',409);result=got;
+  }else if(b.action==='crossover'){
+   // Jaden's Games Crossover gift: you opened Nitro Pitch from one of our other games. Once per account.
+   const from=['blastzone','redline','l1s'].includes(b.from)?b.from:'';if(!from)throw new ApiError('Invalid gift');const key='xo:'+uid;
+   if(await this.ctx.storage.get(key))return response({claimed:false});
+   const E=economy(p,now),before=levelInfo(p.xp);p.xp+=CROSSOVER.xp;E.addPassXp(CROSSOVER.px);for(const r of CROSSOVER.drops)E.addDrop(r);E.grantLevelDrops();
+   result={claimed:true,before,after:levelInfo(p.xp),xp:CROSSOVER.xp,px:CROSSOVER.px,drops:CROSSOVER.drops,from};extraWrites[key]={from,at:now};
   }else if(b.action==='reroll'){if(!economy(p,now).rerollQuest(b.index))throw new ApiError('You have used today’s reroll',409);
   }else if(b.action==='gift'){
    if(!midOK.test(b.gift||''))throw new ApiError('Invalid gift');const key='gift:'+b.gift;

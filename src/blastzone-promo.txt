@@ -22,9 +22,10 @@
   document.head.append(css);
   const a = document.createElement("a");
   a.id = "npBz"; a.href = "https://blastzone.bio/?from=nitro"; a.target = "_blank"; a.rel = "noopener";
+  a.addEventListener("click", e => { if (window.npGameLink) window.npGameLink.open(e, "blastzone"); });
   a.setAttribute("aria-label", "Our number 1 game: Blast Zone, a free multiplayer 3D shooter. Nitro Pitch players get a free Crossover gift there. Opens in a new tab.");
   a.innerHTML = '<div class="bzimg"><img src="/images/blastzone-squad.webp" alt="" loading="lazy"><img src="/images/blastzone-maps.webp" alt="" loading="lazy"><span class="bztag">Our #1 game</span><span class="bzlive"><i></i><span>Free 3D shooter</span></span></div>'
-    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small><em>Free Crossover gift</em> for Nitro Pitch players: 1,000 coins + 3 exclusive items!</small></div><span class="bzgo">Play free</span></div>';
+    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small><em>Free Crossover gift</em> for Nitro Pitch players: 2,500 coins + 3 exclusive items!</small></div><span class="bzgo">Play free</span></div>';
   // live "playing now" count (only shown once there are a few players – "1 playing" puts people off)
   const liveTxt = a.querySelector(".bzlive span");
   const loadCount = () => { if (document.hidden) return; fetch("https://blastzone.bio/api/hub/counts").then(r => r.ok ? r.json() : null).then(c => { if (c && c.blastzone >= 3) { liveTxt.textContent = c.blastzone + " playing now"; } }).catch(() => {}); };

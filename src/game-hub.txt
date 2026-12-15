@@ -29,6 +29,19 @@
 .hub-row .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hub-row .nm small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 .hub-row .nm small i{font-style:normal;font-weight:400;color:#9fb0d4}
+.jg-head{text-align:center;padding:10px;margin-bottom:4px;border:2px solid rgba(79,195,255,.45);border-radius:12px;background:linear-gradient(90deg,rgba(255,178,30,.14),rgba(255,77,94,.12),rgba(79,195,255,.16))}
+.jg-title{font:italic 900 28px/1 var(--display,var(--ui,sans-serif));color:#ffb21e;letter-spacing:.02em}
+.jg-sub{margin-top:4px;font-size:12px;color:#9fb0d4}
+.jg-chips{margin-top:6px;display:flex;gap:5px;justify-content:center}
+.jg-chips span{padding:1px 6px;border-radius:4px;color:#0b1020;font:900 10px/16px var(--ui,sans-serif)}
+#jgPop{position:fixed;inset:0;z-index:8500;display:grid;place-items:center;background:rgba(3,8,20,.78);padding:16px}
+#jgPop .jg-box{width:min(420px,100%);padding:20px;border-radius:14px;background:rgba(9,15,32,.98);box-shadow:inset 0 0 0 2px rgba(120,170,255,.45),0 18px 44px rgba(0,0,0,.5);text-align:center;color:#e8eeff}
+#jgPop h3{margin:6px 0 8px;font:italic 900 26px/1.1 var(--display,var(--ui,sans-serif))}
+#jgPop .jg-ic{width:60px;height:60px;margin:0 auto;border-radius:14px;display:grid;place-items:center;color:#0b1020;font:900 20px/1 var(--ui,sans-serif)}
+#jgPop ul{list-style:none;padding:0;margin:10px 0;display:grid;gap:5px}
+#jgPop li{padding:6px;border-radius:8px;background:rgba(255,255,255,.06);font-weight:800}
+#jgPop .sbtn{width:100%;margin-top:8px;justify-content:center}
+#jgPop small{display:block;color:#9fb0d4}
 .hub-row .gst{font-size:11px;padding:0 5px;border-radius:4px;background:rgba(255,255,255,.1);color:#9fb0d4;margin-left:5px;font-weight:400}`;
   document.head.append(css);
 
@@ -314,10 +327,15 @@
       a.append(badge, t); if (mark) a.append(h("em", "", "You're here"));
       list.append(a);
     };
+    const jg = h("div", "jg-head"), chips = h("div", "jg-chips");
+    for (const id of ORDER) { const c = h("span", "", GAMES[id].short); c.style.background = GAMES[id].color; chips.append(c); }
+    jg.append(h("div", "jg-title", "Jaden's Games"), h("div", "jg-sub", "One account for all of them · a free gift the first time you open each one"), chips);
+    list.append(jg);
     list.append(h("div", "lk-h", "Our games: one online list and one chat"));
     for (const id of ORDER) {
       const g = GAMES[id], b = h("span", "hub-ic", g.short); b.style.background = g.color;
-      add(g.url + (id === "blastzone" ? "/?ref=nitropitch" : ""), g.name, g.blurb + " · " + g.url.replace("https://", "").replace(/\/$/, ""), b, id === "nitro" && here === "nitropitch.app");
+      add(gameHref(id), g.name, g.blurb + " · " + g.url.replace("https://", "").replace(/\/$/, ""), b, id === "nitro" && here === "nitropitch.app");
+      if (id !== "nitro") list.lastChild.addEventListener("click", e => openGameLink(e, id));
     }
     list.append(h("div", "lk-h", "Other Nitro Pitch links"));
     for (const host of GAME_LINKS) add("https://" + host + "/", host.split(".")[0], host, icon("link"), here === host);
@@ -326,4 +344,121 @@
     $("linksPop").hidden = false;
     if (navByKey) { const a = list.querySelector("a"); if (a) a.focus(); }
   };
+
+  // ---- Jaden's Games: one account for all our games, and a once-per-account Crossover gift for coming from one
+  // ?from=blastzone|redline|l1s (and ?link=CODE when you were logged in there: the Blast Zone server turns it into
+  // a Nitro Pitch log-in, see its server/src/link.ts). The gift is paid by our progress server ('crossover' action).
+  function gameHref(id) {
+    if (id === "nitro") return GAMES.nitro.url;
+    return GAMES[id].url.replace(/\/?$/, "/") + "?from=nitro" + (id === "blastzone" ? "&ref=nitropitch" : "");
+  }
+  function openGameLink(e, id) {
+    const A = window.npAccounts; if (!A || !A.user() || id === "nitro") return;
+    e.preventDefault();
+    const url = gameHref(id), w = window.open("about:blank", "_blank");
+    const go = to => { if (w && !w.closed) { try { w.opener = null; } catch {} w.location.href = to; } else location.href = to; };
+    const timer = setTimeout(() => go(url), 4000);
+    token().then(t => t ? post("/hub/link/start", { game: "nitro", token: t }) : null)
+      .then(r => r && r.ok ? r.json() : null)
+      .then(d => { clearTimeout(timer); go(d && d.code ? url + "&link=" + encodeURIComponent(d.code) : url); })
+      .catch(() => { clearTimeout(timer); go(url); });
+  }
+  window.npGameLink = { href: gameHref, open: openGameLink };
+  const XO_FROM = ["blastzone", "redline", "l1s"];
+  const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
+  let linkCode = null;
+  try {
+    const u = new URL(location.href), f = u.searchParams.get("from"), l = u.searchParams.get("link");
+    if (f !== null || l !== null) {
+      if (XO_FROM.includes(f) && !ls.get("np-xo-done")) ls.set("np-xo-from", f);
+      if (l && /^[\w-]{10,40}$/.test(l)) linkCode = l;
+      u.searchParams.delete("from"); u.searchParams.delete("link");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    }
+  } catch {}
+  function jgPop(build) {
+    const old = $("jgPop"); if (old) old.remove();
+    const pop = h("div"); pop.id = "jgPop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-modal", "true"); const box = h("div", "jg-box"); pop.append(box);
+    const close = () => pop.remove();
+    build(box, close); document.body.append(pop);
+    pop.addEventListener("click", e => { if (e.target === pop) close(); });
+    return close;
+  }
+  function button(label, cls, fn) { const b = h("button", "sbtn " + cls, label); b.type = "button"; b.onclick = fn; return b; }
+  const authKnown = async () => {
+    const A = window.npAccounts; if (!A) return;
+    try { await A.ready; } catch {}
+    await new Promise(r => { try { const off = firebase.auth().onAuthStateChanged(() => { off(); r(); }); } catch { r(); } setTimeout(r, 6000); });
+  };
+  async function offerLinkLogin() {
+    if (!linkCode) return;
+    const code = linkCode; linkCode = null;
+    const A = window.npAccounts; if (!A || A.user()) return;
+    let peek = null;
+    try { const r = await post("/hub/link/peek", { code }); peek = r.ok ? await r.json() : null; } catch {}
+    if (!peek || !peek.ok) return;
+    const g = GAMES[peek.from] || GAMES.blastzone;
+    await new Promise(done => jgPop((box, close) => {
+      const ic = h("div", "jg-ic", g.short); ic.style.background = g.color;
+      const msg = h("p", "", ""); msg.append("You came from ", Object.assign(h("b", "", peek.fromName), { style: "color:" + g.color }), ". Play Nitro Pitch with the same account – no new password needed.");
+      const err = h("small", "", "");
+      const yes = button("Log in with your " + peek.fromName + " account", "pri", async () => {
+        yes.disabled = true; err.textContent = "Logging in…";
+        try {
+          const r = await post("/hub/link/redeem", { code, to: "nitro" }), d = await r.json();
+          if (!d.ok || !d.username) throw new Error(d.error || "Could not log in");
+          await A.logIn(d.username, d.password);
+          try { await adoptStore(A.store(), false); } catch (e) { toast((e && e.message) || "Your account will load in a moment."); }
+          try { renderAccount(); renderMenuChrome(); } catch {}
+          toast((d.made ? "Account ready! Logged in as " : "Logged in as ") + d.username);
+          close(); done();
+        } catch (e) { yes.disabled = false; err.textContent = (e && e.message) || "Could not log in. Try the Account screen."; }
+      });
+      box.append(ic, h("h3", "", "Jaden's Games"), msg, h("small", "", "Log in as " + peek.name), yes, err, button("No thanks", "", () => { close(); done(); }));
+    }));
+  }
+  let xoBusy = false;
+  async function claimCrossover() {
+    const from = ls.get("np-xo-from"), A = window.npAccounts;
+    if (!from || ls.get("np-xo-done") || xoBusy || !A || !A.user() || typeof NPSecure === "undefined" || !NPSecure.api) return false;
+    xoBusy = true;
+    try {
+      const r = await NPSecure.api.call("crossover", { id: crypto.randomUUID(), from });
+      if (r.profile) NPSecure.apply(r.profile);
+      ls.set("np-xo-done", "1"); ls.del("np-xo-from");
+      if (!r.claimed) { toast("You already got the Crossover gift on this account."); return true; }
+      try { renderMenuChrome(); } catch {}
+      const g = GAMES[from];
+      jgPop((box, close) => {
+        const ic = h("div", "jg-ic", "🎁"); ic.style.background = "linear-gradient(#ffd451,#ff8a1e)";
+        const ul = h("ul");
+        ul.append(h("li", "", r.xp.toLocaleString() + " XP"), h("li", "", r.px.toLocaleString() + " Rocket Pass XP"), h("li", "", "3 rare drops: Very Rare, Import and Exotic"));
+        box.append(ic, h("h3", "", "Crossover gift!"), h("p", "", "Thanks for coming from " + (g ? g.name : "our other game") + "! Your welcome gift:"), ul,
+          h("small", "", "Open your drops in the Garage. One gift per account – open the other games from the Links button to get theirs too."),
+          button("Let's play", "pri", close));
+      });
+      return true;
+    } catch (e) { return false; } finally { xoBusy = false; }
+  }
+  function crossoverHint() {
+    const from = ls.get("np-xo-from"), A = window.npAccounts;
+    if (!from || ls.get("np-xo-done") || (A && A.user())) return;
+    const g = GAMES[from];
+    jgPop((box, close) => {
+      const ic = h("div", "jg-ic", "🎁"); ic.style.background = "linear-gradient(#ffd451,#ff8a1e)";
+      const ul = h("ul"); ul.append(h("li", "", "10,000 XP"), h("li", "", "5,000 Rocket Pass XP"), h("li", "", "3 rare drops"));
+      box.append(ic, h("h3", "", "Crossover gift"), h("p", "", "Welcome from " + (g ? g.name : "our other game") + "! Make a free account (or log in) to get:"), ul,
+        button("Make a free account", "pri", () => { close(); try { $("acctBtn").click(); } catch {} }), button("Later", "", close));
+    });
+  }
+  // wait until the terms notice, the patch notes and other dialogs are closed (pop-ups take turns)
+  const quiet = () => new Promise(r => { let n = 0; const t = setInterval(() => { const pn = $("pnPop"); const busy = document.getElementById("nitropitch-terms-modal") || (pn && !pn.hidden) || document.querySelector("dialog[open]"); n = busy ? 0 : n + 1; if (n >= 3) { clearInterval(t); r(); } }, 300); });
+  (async () => {
+    await authKnown();
+    await quiet();
+    await offerLinkLogin();
+    if (!(await claimCrossover())) crossoverHint();
+    // log in later (Account screen): the gift comes then
+    const t = setInterval(() => { if (!ls.get("np-xo-from") || ls.get("np-xo-done")) { clearInterval(t); return; } claimCrossover(); }, 4000);
+  })();
 })();
