@@ -15,16 +15,20 @@
 #npBz .bzrow{display:flex;align-items:center;gap:10px;padding:9px 12px 10px}
 #npBz .bztxt{flex:1;min-width:0}
 #npBz b{display:block;font-family:var(--display,"Russo One",sans-serif);font-size:17px;font-weight:400;letter-spacing:.04em}
-#npBz small{display:block;color:#9fb0d4;font-size:12px;line-height:1.3}#npBz small em{font-style:normal;font-weight:700;color:#ffb21e}
+#npBz .bzlive{position:absolute;right:8px;bottom:8px;display:flex;align-items:center;gap:6px;padding:3px 8px;border-radius:5px;background:rgba(5,10,25,.8);color:#e8eeff;font:700 11px/1.2 var(--ui,sans-serif)}\n#npBz .bzlive i{width:7px;height:7px;border-radius:50%;background:#34d399;animation:npBzPulse 1.6s ease-in-out infinite}\n@keyframes npBzPulse{50%{opacity:.3}}\n#npBz{animation:npBzGlow 3s ease-in-out infinite}@keyframes npBzGlow{50%{box-shadow:inset 0 0 0 1px rgba(255,170,60,.9),0 0 22px rgba(255,150,30,.45),0 10px 26px rgba(0,0,0,.4)}}\n#npBz small{display:block;color:#9fb0d4;font-size:12px;line-height:1.3}#npBz small em{font-style:normal;font-weight:700;color:#ffb21e}
 #npBz .bzgo{flex:none;padding:8px 12px;border-radius:7px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 12px/1 var(--ui,sans-serif);letter-spacing:.08em;text-transform:uppercase}
 #npBz:hover .bzgo,#npBz:focus-visible .bzgo{filter:brightness(1.1)}
 @media (max-height:560px),(max-width:760px){#npBz{display:none}}`;
   document.head.append(css);
   const a = document.createElement("a");
-  a.id = "npBz"; a.href = "https://blastzone.bio/?ref=nitropitch"; a.target = "_blank"; a.rel = "noopener";
-  a.setAttribute("aria-label", "New game: Blast Zone, a free multiplayer browser shooter. Send feedback in Blast Zone saying you are from Nitro Pitch to get free stuff. Opens in a new tab.");
-  a.innerHTML = '<div class="bzimg"><img src="/images/blastzone-squad.webp" alt="" loading="lazy"><img src="/images/blastzone-maps.webp" alt="" loading="lazy"><span class="bztag">New game</span></div>'
-    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small>Our new free 3D shooter. Send feedback in Blast Zone saying you\'re from Nitro Pitch and get <em>free stuff</em>!</small></div><span class="bzgo">Play free</span></div>';
+  a.id = "npBz"; a.href = "https://blastzone.bio/?from=nitro"; a.target = "_blank"; a.rel = "noopener";
+  a.setAttribute("aria-label", "Our number 1 game: Blast Zone, a free multiplayer 3D shooter. Nitro Pitch players get a free Crossover gift there. Opens in a new tab.");
+  a.innerHTML = '<div class="bzimg"><img src="/images/blastzone-squad.webp" alt="" loading="lazy"><img src="/images/blastzone-maps.webp" alt="" loading="lazy"><span class="bztag">Our #1 game</span><span class="bzlive"><i></i><span>Free 3D shooter</span></span></div>'
+    + '<div class="bzrow"><div class="bztxt"><b>BLAST ZONE</b><small><em>Free Crossover gift</em> for Nitro Pitch players: 1,000 coins + 3 exclusive items!</small></div><span class="bzgo">Play free</span></div>';
+  // live "playing now" count (only shown once there are a few players – "1 playing" puts people off)
+  const liveTxt = a.querySelector(".bzlive span");
+  const loadCount = () => { if (document.hidden) return; fetch("https://blastzone.bio/api/hub/counts").then(r => r.ok ? r.json() : null).then(c => { if (c && c.blastzone >= 3) { liveTxt.textContent = c.blastzone + " playing now"; } }).catch(() => {}); };
+  loadCount(); setInterval(loadCount, 60000);
   const last = [...nav.querySelectorAll(".nb")].pop();
   if (last) last.after(a); else nav.append(a);
   setInterval(() => { if (a.isConnected && !document.hidden) a.classList.toggle("alt"); }, 4000);
