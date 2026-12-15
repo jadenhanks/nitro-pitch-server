@@ -376,10 +376,11 @@
       history.replaceState(null, "", u.pathname + u.search + u.hash);
     }
   } catch {}
-  function jgPop(build) {
+  function jgPop(build, onClose) {
     const old = $("jgPop"); if (old) old.remove();
     const pop = h("div"); pop.id = "jgPop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-modal", "true"); const box = h("div", "jg-box"); pop.append(box);
-    const close = () => pop.remove();
+    let shut = false;
+    const close = () => { pop.remove(); if (!shut) { shut = true; if (onClose) onClose(); } };
     build(box, close); document.body.append(pop);
     pop.addEventListener("click", e => { if (e.target === pop) close(); });
     return close;
@@ -404,18 +405,98 @@
       const err = h("small", "", "");
       const yes = button("Log in with your " + peek.fromName + " account", "pri", async () => {
         yes.disabled = true; err.textContent = "Logging in…";
-        try {
-          const r = await post("/hub/link/redeem", { code, to: "nitro" }), d = await r.json();
-          if (!d.ok || !d.username) throw new Error(d.error || "Could not log in");
-          await A.logIn(d.username, d.password);
-          try { await adoptStore(A.store(), false); } catch (e) { toast((e && e.message) || "Your account will load in a moment."); }
-          try { renderAccount(); renderMenuChrome(); } catch {}
-          toast((d.made ? "Account ready! Logged in as " : "Logged in as ") + d.username);
-          close(); done();
-        } catch (e) { yes.disabled = false; err.textContent = (e && e.message) || "Could not log in. Try the Account screen."; }
+        try { await linkLogIn(code); close(); }
+        catch (e) { yes.disabled = false; err.textContent = (e && e.message) || "Could not log in. Try the Account screen."; }
       });
-      box.append(ic, h("h3", "", "Jaden's Games"), msg, h("small", "", "Log in as " + peek.name), yes, err, button("No thanks", "", () => { close(); done(); }));
-    }));
+      box.append(ic, h("h3", "", "Jaden's Games"), msg, h("small", "", "Log in as " + peek.name), yes, err, button("No thanks", "", close));
+    }, done));
+  }
+  // a link code becomes a Nitro Pitch log-in (the Blast Zone server makes the account the first time)
+  async function linkLogIn(code) {
+    const A = window.npAccounts;
+    const r = await post("/hub/link/redeem", { code, to: "nitro" }), d = await r.json();
+    if (!d.ok || !d.username) throw new Error(d.error || "Could not log in");
+    await A.logIn(d.username, d.password);
+    try { await adoptStore(A.store(), false); } catch (e) { toast((e && e.message) || "Your account will load in a moment."); }
+    try { renderAccount(); renderMenuChrome(); } catch {}
+    toast((d.made ? "Account ready! Logged in as " : "Logged in as ") + d.username);
+    return d;
+  }
+
+  // ---- Nitro Pitch on Blast Zone: blastzone.bio/nitro/ shows this game in a frame (?host=bz). There you can log in
+  // with your Blast Zone account (or your Nitro Pitch account as usual). We ask the Blast Zone page around us:
+  //   { np: "bz-who" }  → { bz: "who", name }   who is logged in to Blast Zone in this browser (null: nobody)
+  //   { np: "bz-link" } → { bz: "link", code }  a one-time link code (it asks the player to log in to Blast Zone first
+  //                       if needed; { cancel: true } when they close that), which becomes a Nitro Pitch log-in above.
+  // The Blast Zone side is server/src/nitro.ts in the Blast Zone repository.
+  const BZ_HOST = /^https:\/\/(www\.)?blastzone\.bio$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+  const bzParent = (() => {
+    try {
+      if (window.parent === window || !/[?&]host=bz(&|$)/.test(location.search)) return null;
+      const o = (location.ancestorOrigins && location.ancestorOrigins[0]) || (document.referrer ? new URL(document.referrer).origin : "");
+      return BZ_HOST.test(o) ? o : null;
+    } catch { return null; }
+  })();
+  window.npOnBlastzone = !!bzParent;
+  let bzSeq = 0;
+  const askBz = (np, wait) => new Promise(res => {
+    if (!bzParent) return res(null);
+    const id = "np" + ++bzSeq + Math.random().toString(36).slice(2, 8);
+    const on = e => { if (e.source !== window.parent || e.origin !== bzParent || !e.data || e.data.id !== id) return; off(); res(e.data); };
+    const off = () => { window.removeEventListener("message", on); clearTimeout(t); };
+    const t = setTimeout(() => { off(); res(null); }, wait);
+    window.addEventListener("message", on);
+    try { window.parent.postMessage({ np, id }, bzParent); } catch { off(); res(null); }
+  });
+  /** Log in with the Blast Zone account. true: logged in; false: the player closed the Blast Zone log-in. */
+  async function bzLogIn(say) {
+    say("Waiting for Blast Zone…");
+    const d = await askBz("bz-link", 15 * 60000);
+    if (!d) throw new Error("Blast Zone didn't answer. Reload the page and try again.");
+    if (d.cancel) { say(""); return false; }
+    if (!d.code) throw new Error(d.error || "Could not log in. Try again.");
+    say("Logging in…");
+    await linkLogIn(d.code);
+    say("");
+    if (!ls.get("np-xo-done")) { ls.set("np-xo-from", "blastzone"); claimCrossover(); }
+    return true;
+  }
+  const BZ_LATER = "np-bz-later";
+  async function hostedWelcome() {
+    const A = window.npAccounts;
+    if (!bzParent || !A || A.user() || +(ls.get(BZ_LATER) || 0) > Date.now()) return;
+    const who = await askBz("bz-who", 4000);
+    if (A.user()) return;
+    await new Promise(done => jgPop((box, close) => {
+      const ic = h("div", "jg-ic", "NP"); ic.style.background = GAMES.nitro.color;
+      const err = h("small", "", "");
+      const named = who && typeof who.name === "string" && who.name ? cleanName(who.name).slice(0, 20) : "";
+      const bz = button(named ? "Log in as " + named + " (Blast Zone)" : "Log in with your Blast Zone account", "pri", async () => {
+        bz.disabled = true; err.textContent = "";
+        try { if (await bzLogIn(t => { err.textContent = t; })) close(); }
+        catch (e) { err.textContent = (e && e.message) || "Could not log in. Try again."; }
+        finally { bz.disabled = false; }
+      });
+      const np = button("Log in with your Nitro Pitch account", "", () => { close(); acctMode = "login"; try { setAcctMsg(""); showScreen("account"); } catch { try { $("acctBtn").click(); } catch {} } });
+      const later = button("Play as a guest", "", () => { ls.set(BZ_LATER, String(Date.now() + 24 * 3600e3)); close(); });
+      box.append(ic, h("h3", "", "Nitro Pitch on Blast Zone"),
+        h("p", "", "Log in to keep your level, cars and items. Use your Blast Zone account (no new password needed) or the Nitro Pitch account you already have."),
+        bz, err, np, later);
+    }, done));
+  }
+  // the Account screen: a Blast Zone log-in button above the usual Nitro Pitch log-in
+  if (bzParent) {
+    try {
+      const wrap = h("div", "bz-acct"); wrap.style.cssText = "display:grid;gap:6px;margin:0 0 12px;padding-bottom:12px;border-bottom:1px solid rgba(150,180,255,.18)";
+      const b = button("Log in with your Blast Zone account", "pri", async () => {
+        b.disabled = true;
+        try { if (await bzLogIn(t => setAcctMsg(t))) setAcctMsg(""); }
+        catch (e) { setAcctMsg((e && e.message) || "Could not log in. Try again.", true); }
+        finally { b.disabled = false; }
+      });
+      wrap.append(b, h("small", "", "Or log in with your Nitro Pitch username and password:"));
+      $("acctOut").prepend(wrap);
+    } catch {}
   }
   let xoBusy = false;
   async function claimCrossover() {
@@ -457,6 +538,7 @@
     await authKnown();
     await quiet();
     await offerLinkLogin();
+    await hostedWelcome();
     if (!(await claimCrossover())) crossoverHint();
     // log in later (Account screen): the gift comes then
     const t = setInterval(() => { if (!ls.get("np-xo-from") || ls.get("np-xo-done")) { clearInterval(t); return; } claimCrossover(); }, 4000);
