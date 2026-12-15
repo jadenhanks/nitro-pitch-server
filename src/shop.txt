@@ -6,11 +6,11 @@
 (() => {
   const G = window.NPShopGen;
   if (!G) return;
-  const LISTS = { decal: DECALS, boost: TRAILS, title: TITLES, banner: BANNERS };
+  const LISTS = { decal: DECALS, boost: TRAILS, title: TITLES, banner: BANNERS, wheel: WHEELS, boom: BOOMS };
   const BASE = {};
   for (const [k, list] of Object.entries(LISTS)) { BASE[k] = list.length; for (const it of G.items[k]) list.push({ ...it }); }
   window.NPShopBase = BASE;
-  const KIND_NAME = { decal: "Decal", boost: "Boost", title: "Title", banner: "Player banner" };
+  const KIND_NAME = { decal: "Decal", boost: "Boost", title: "Title", banner: "Player banner", wheel: "Wheels", boom: "Goal explosion", body: "Painted car" };
   const fmt = n => Number(n || 0).toLocaleString();
   const coinSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc83d"/><circle cx="12" cy="12" r="7" fill="#ffb21e" stroke="#fff3b0" stroke-width="1.4"/><path d="M13.2 6.5 8.8 13h3l-1 4.5 4.4-6.5h-3z" fill="#5a3200"/></svg>';
 
@@ -32,44 +32,6 @@
 .npban1,.npban2,.npban3{--anim:1}
 #npCoins{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 8px;margin-right:4px;border-radius:9px;border:1px solid rgba(255,200,61,.45);background:linear-gradient(180deg,rgba(60,40,0,.55),rgba(20,14,0,.55));color:#ffe9a8;font:800 15px/1 var(--ui,sans-serif);cursor:pointer;letter-spacing:.02em}
 #npCoins svg{width:22px;height:22px}#npCoins:hover{filter:brightness(1.15)}
-#npShop{position:fixed;inset:0;z-index:66;display:grid;place-items:center;background:rgba(3,6,14,.72);padding:14px}#npShop[hidden]{display:none}
-#npShop .sc{position:relative;width:min(1000px,100%);max-height:calc(100dvh - 28px);overflow-y:auto;background:linear-gradient(170deg,#132049,#0a1230 55%,#080d22);border:1px solid rgba(150,180,255,.3);border-radius:16px;padding:20px 22px 18px;color:#e8eeff;box-shadow:0 30px 80px rgba(0,0,0,.6)}
-#npShop .sh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 40px 16px 0}
-#npShop .sh h2{margin:0;font-family:var(--display,"Russo One",sans-serif);font-weight:400;font-size:clamp(24px,3.4vw,34px);letter-spacing:.06em;font-style:italic}
-#npShop .sh h2 span{color:#ffb21e}
-#npShop .bal{display:inline-flex;align-items:center;gap:7px;padding:7px 14px 7px 9px;border-radius:999px;background:rgba(255,200,61,.12);border:1px solid rgba(255,200,61,.4);font:800 16px/1 var(--ui,sans-serif);color:#ffe9a8}
-#npShop .bal svg{width:22px;height:22px}
-#npShop .tmr{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:#9fb0d4;font:700 13px/1 var(--ui,sans-serif);letter-spacing:.08em;text-transform:uppercase}
-#npShop .tmr b{color:#7ac8ff;font-size:16px;letter-spacing:.04em;min-width:52px}
-#npShop .np-x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(150,180,255,.35);background:rgba(0,0,0,.35);color:#e8eeff;font-size:21px;cursor:pointer}
-#npShop h3{margin:6px 0 10px;font:800 13px/1 var(--ui,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:#9fb0d4}
-#npShop .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
-#npShop .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-#npShop .it{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border-radius:12px;overflow:hidden;background:#0d1530;border:1px solid rgba(150,180,255,.18);color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}
-#npShop .it:hover,#npShop .it:focus-visible{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 2px var(--rc)}
-#npShop .it .art{position:relative;display:grid;place-items:center;aspect-ratio:16/8.5;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%),linear-gradient(180deg,#1a2550,#0d1530);overflow:hidden}
-#npShop .feat .it .art{aspect-ratio:16/8}
-#npShop .it .art canvas,#npShop .it .art img{width:100%;height:100%;object-fit:contain}
-#npShop .it .art .bthumb{width:86%;height:44%;border-radius:8px}
-#npShop .it .art .tt{font-family:var(--display,"Russo One",sans-serif);font-size:clamp(18px,2.4vw,26px);text-align:center;padding:0 10px}
-#npShop .it .bar{height:4px;background:var(--rc)}
-#npShop .it .info{display:flex;align-items:center;gap:10px;padding:10px 12px 12px}
-#npShop .it .nm{flex:1;min-width:0}
-#npShop .it .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#npShop .it .nm small{display:block;color:#9fb0d4;font-size:12px;margin-top:2px}
-#npShop .it .nm small i{font-style:normal;color:var(--rc);font-weight:700}
-#npShop .it .pr{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 14px/1 var(--ui,sans-serif);white-space:nowrap}
-#npShop .it .pr svg{width:16px;height:16px}
-#npShop .it.poor .pr{background:#2a3150;color:#9fb0d4}
-#npShop .it.own .pr{background:#1f6b3a;color:#d6ffe4}
-#npShop .it .tag{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:5px;background:rgba(0,0,0,.6);color:#fff;font:800 10px/1.3 var(--ui,sans-serif);letter-spacing:.12em;text-transform:uppercase;z-index:1}
-#npShop .it.bm{border-color:transparent}
-#npShop .it.bm::before{content:"";position:absolute;inset:-2px;border-radius:13px;padding:2px;background:conic-gradient(from var(--npa,0deg),#ff4d57,#ffd451,#4dffb0,#4d9bff,#b48cff,#ff4d57);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:npSpin 3s linear infinite;pointer-events:none;z-index:2}
-@property --npa{syntax:"<angle>";inherits:false;initial-value:0deg}
-@keyframes npSpin{to{--npa:360deg}}
-#npShop .it.bm .tag{background:linear-gradient(90deg,#ff4d57,#b48cff)}
-#npShop .foot{margin:16px 0 0;color:#9fb0d4;font-size:13px;line-height:1.45;text-align:center}
-@media (max-width:720px){#npShop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#npShop .feat{grid-template-columns:1fr}#npShop .tmr{margin-left:0}}
 `;
   document.head.append(css);
   const nb = namePlate;
@@ -142,9 +104,29 @@
     return out;
   }
   const genMat = new Map();
+  // coloured wheels: the base rim style with its metal and accent cells repainted (wheel meshes only)
+  const RIM_CELLS = [[0, 0.35], [7, 1], [8, 0.9], [9, 0.55], [10, 0.4], [11, 1], [12, 0.8], [13, 0.85], [28, 1], [29, 1], [30, 0.7], [31, 0.7], [32, 1], [33, 1]];
+  const wheelMats = new Map();
+  function wheelMat(base, tint) {
+    const k = base.uuid + ":" + tint; if (wheelMats.has(k)) return wheelMats.get(k);
+    const src = base.map && base.map.image; if (!src) return base;
+    const cv = document.createElement("canvas"); cv.width = src.width; cv.height = src.height;
+    const g = cv.getContext("2d"), sc = src.width / 512; g.drawImage(src, 0, 0);
+    for (const [i, f] of RIM_CELLS) { g.fillStyle = "#" + new THREE.Color(tint).multiplyScalar(f).getHexString(); g.fillRect((i % 32) * 16 * sc, Math.floor(i / 32) * 16 * sc, 16 * sc, 16 * sc); }
+    const t = base.map.clone(); if (THREE.Source) t.source = new THREE.Source(cv); else t.image = cv; t.needsUpdate = true;
+    const m = base.clone(); m.map = t; m.name = (base.name || "carlib-multi") + "-rim"; wheelMats.set(k, m); return m;
+  }
+  function tintWheels(car, tint) {
+    for (const w of car.wheels || []) {
+      const root = (w.userData && w.userData.pivot) || w;
+      root.traverse(m => { if (m.isMesh && m.material && m.material.map) m.material = wheelMat(m.material, tint); });
+    }
+  }
   const bShop = CarLib.build;
   CarLib.build = function (bi, o) {
-    const car = bShop.apply(this, arguments);
+    const sw = o && WHEELS[o.wheel] && WHEELS[o.wheel].sw;
+    const car = bShop.call(this, bi, sw ? { ...o, wheel: sw.base } : o);
+    if (sw) try { tintWheels(car, sw.tint); } catch {}
     const d = o && o.decal, sd = decalSpec(d);
     if (!sd) return car;
     try {
@@ -173,12 +155,25 @@
     return car;
   };
 
+  // coloured goal explosions: the base effect in the item's colour
+  const fxGoal = fx.goal;
+  fx.goal = function (type, at, hx) { const b = BOOMS[type]; if (b && b.sb) return fxGoal.call(this, b.sb.base, at, b.sb.tint); return fxGoal.apply(this, arguments); };
+  // shop wheel and explosion pictures: the base picture with the item's colour over it
+  const thumb0 = itemThumb;
+  itemThumb = function (t, i) {
+    const L = t === "wheel" ? WHEELS : t === "boom" ? BOOMS : null, v = L && L[i] && (L[i].sw || L[i].sb);
+    if (!v) return thumb0.apply(this, arguments);
+    const c = thumb0.call(this, t, v.base);
+    try { const g = c.getContext("2d"); g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = 0.55; g.fillStyle = "#" + v.tint.toString(16).padStart(6, "0"); g.fillRect(0, 0, c.width, c.height); g.restore(); } catch {}
+    return c;
+  };
+
   // ---------- coins: top-bar counter, and a note when you earn some ----------
   const chip = document.createElement("button"); chip.type = "button"; chip.id = "npCoins"; chip.title = "Nitro Coins: open the Item Shop";
   chip.innerHTML = coinSvg + '<span id="npCoinsN">0</span>';
   const sb = $("soundBtn"), bar = sb && sb.parentNode; if (bar) bar.insertBefore(chip, bar.firstChild);
   let lastCoins = null;
-  const showCoins = () => { const n = profile.coins | 0; setTxt("npCoinsN", fmt(n)); const s = $("npShopBal"); if (s) s.textContent = fmt(n); };
+  const showCoins = () => { const n = profile.coins | 0; setTxt("npCoinsN", fmt(n)); setTxt("npShopBal", fmt(n)); };
   setInterval(() => {
     const n = Number.isFinite(profile.coins) ? profile.coins : null;
     if (n != null && lastCoins != null && n > lastCoins) toast("+" + fmt(n - lastCoins) + " Nitro Coins");
@@ -186,61 +181,145 @@
     showCoins();
   }, 1500);
 
-  // ---------- the Shop button in the main menu (after Garage) ----------
+  // ---------- the Item Shop: its own menu screen (main menu > Item Shop), with category tabs ----------
+  const shopCss = document.createElement("style");
+  shopCss.textContent = `
+#shop .sbal{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+#shop .bal{display:inline-flex;align-items:center;gap:7px;padding:8px 15px 8px 10px;border-radius:999px;background:rgba(255,200,61,.12);border:1px solid rgba(255,200,61,.45);font:800 17px/1 var(--ui,sans-serif);color:#ffe9a8}
+#shop .bal svg{width:24px;height:24px}
+#shop .tmr{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(10,16,36,.7);border:1px solid rgba(150,180,255,.25);color:#9fb0d4;font:700 12px/1 var(--ui,sans-serif);letter-spacing:.1em;text-transform:uppercase}
+#shop .tmr b{color:#7ac8ff;font-size:16px;letter-spacing:.04em;min-width:48px}
+#shop .stabs{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 16px}
+#shop .stab{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:10px;border:1px solid rgba(150,180,255,.22);background:rgba(10,16,36,.75);color:#c9d4f0;font:800 13px/1 var(--ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+#shop .stab small{font:700 11px/1 var(--ui,sans-serif);color:#7f8db0;letter-spacing:.04em}
+#shop .stab:hover{border-color:rgba(150,180,255,.5)}
+#shop .stab.on{background:linear-gradient(180deg,#ffb21e,#ff7a00);border-color:transparent;color:#1a0d00}#shop .stab.on small{color:#5a3200}
+#shop .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-bottom:22px}
+#shop h3{margin:4px 0 12px;font:800 13px/1 var(--ui,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:#9fb0d4}
+#shop .picks{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+#shop .pick{display:flex;flex-direction:column;align-items:stretch;padding:0;border-radius:10px;overflow:hidden;background:#0d1530;border:1px solid rgba(150,180,255,.18);color:inherit;font:inherit;cursor:pointer;text-align:left}
+#shop .pick .art{aspect-ratio:16/10;display:grid;place-items:center;background:linear-gradient(180deg,#1a2550,#0d1530);overflow:hidden}
+#shop .pick .art canvas,#shop .pick .art img{width:100%;height:100%;object-fit:contain}#shop .pick .art .bthumb{width:86%;height:44%;border-radius:6px}
+#shop .pick .art .tt{font-family:var(--display,"Russo One",sans-serif);font-size:13px;text-align:center;padding:0 4px}
+#shop .pick b{display:block;padding:8px 9px 9px;font:800 11px/1.2 var(--ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:#9fb0d4}
+#shop .pick b i{display:block;font-style:normal;letter-spacing:.06em;color:#ffb21e;margin-top:3px}
+#shop .pick:hover{border-color:#ffb21e}
+#shop .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+#shop .grid.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+#shop .it{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border-radius:12px;overflow:hidden;background:#0d1530;border:1px solid rgba(150,180,255,.18);color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}
+#shop .it:hover,#shop .it:focus-visible{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 2px var(--rc)}
+#shop .it .art{position:relative;display:grid;place-items:center;aspect-ratio:16/9;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%),linear-gradient(180deg,#1a2550,#0d1530);overflow:hidden}
+#shop .it .art canvas,#shop .it .art img{width:100%;height:100%;object-fit:contain}
+#shop .it .art .bthumb{width:86%;height:44%;border-radius:8px}
+#shop .it .art .tt{font-family:var(--display,"Russo One",sans-serif);font-size:clamp(17px,2vw,24px);text-align:center;padding:0 10px}
+#shop .it .bar{height:4px;background:var(--rc)}
+#shop .it .info{display:flex;align-items:center;gap:10px;padding:10px 12px 12px}
+#shop .it .nm{flex:1;min-width:0}
+#shop .it .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shop .it .nm small{display:block;color:#9fb0d4;font-size:12px;margin-top:2px}
+#shop .it .nm small i{font-style:normal;color:var(--rc);font-weight:700}
+#shop .it .pr{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 14px/1 var(--ui,sans-serif);white-space:nowrap}
+#shop .it .pr svg{width:16px;height:16px}
+#shop .it.poor .pr{background:#2a3150;color:#9fb0d4}
+#shop .it.own .pr{background:#1f6b3a;color:#d6ffe4}
+#shop .it .tag{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:5px;background:rgba(0,0,0,.6);color:#fff;font:800 10px/1.3 var(--ui,sans-serif);letter-spacing:.12em;text-transform:uppercase;z-index:1}
+#shop .it.bm{border-color:transparent}
+#shop .it.bm::before{content:"";position:absolute;inset:-2px;border-radius:13px;padding:2px;background:conic-gradient(from var(--npa,0deg),#ff4d57,#ffd451,#4dffb0,#4d9bff,#b48cff,#ff4d57);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:npSpin 3s linear infinite;pointer-events:none;z-index:2}
+@property --npa{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes npSpin{to{--npa:360deg}}
+#shop .it.bm .tag{background:linear-gradient(90deg,#ff4d57,#b48cff)}
+#shop .foot{margin:18px 0 0;color:#9fb0d4;font-size:13px;line-height:1.45}
+@media (max-width:1100px){#shop .picks{grid-template-columns:repeat(4,minmax(0,1fr))}#shop .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:720px){#shop .picks{grid-template-columns:repeat(2,minmax(0,1fr))}#shop .grid,#shop .grid.six{grid-template-columns:repeat(2,minmax(0,1fr))}#shop .feat{grid-template-columns:1fr}}`;
+  document.head.append(shopCss);
+  const CAT_TABS = [["featured", "Featured"], ["car", "Cars"], ["decal", "Decals"], ["wheel", "Wheels"], ["boost", "Boosts"], ["boom", "Goal explosions"], ["title", "Titles"], ["banner", "Banners"]];
+  const anchor = $("career");
+  const scr = document.createElement("section"); scr.className = "scr"; scr.id = "shop"; scr.hidden = true; scr.setAttribute("aria-label", "Item Shop");
+  scr.innerHTML = '<div class="shead"><button class="back" type="button" id="shopBack"><span><i class="ic" data-ic="left"></i>Back<kbd>Esc</kbd></span></button><div class="stitle"><small>Main menu</small><h1>Item Shop</h1></div>'
+    + '<div class="shint sbal"><span class="tmr">New items in <b id="npShopTmr">--:--</b></span><span class="bal">' + coinSvg + '<span id="npShopBal">0</span></span></div></div>'
+    + '<div class="stabs" role="tablist" id="shopTabs"></div><div id="shopBody"></div>'
+    + '<p class="foot">Earn Nitro Coins from every match (more for wins, goals and MVP), quests and level-ups. Black Market items are animated. Everything you buy is in your Garage.</p>';
+  if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(scr, anchor.nextSibling);
+  try { paintIcons(scr); } catch {}
+  try { ALL_SCREENS.push("shop"); MAIN_SCREENS.add("shop"); DEPTH.shop = 1; } catch {}
+  $("shopBack").onclick = () => showScreen("home");
+  const gb = goBack;
+  goBack = function () { if (screen === "shop" && !topPopup()) { showScreen("home"); return true; } return gb.apply(this, arguments); };
+  const ss = showScreen;
+  showScreen = function (s) { const r = ss.apply(this, arguments); if (s === "shop") { tab = tab || "featured"; load(); } return r; };
+  const openShop = () => showScreen("shop");
+  window.npOpenShop = openShop;
+  chip.onclick = openShop;
   const garage = $("navGarage");
   if (garage) {
     const b = document.createElement("button"); b.className = "nb"; b.id = "navShop2"; b.type = "button";
     b.innerHTML = '<span><i class="ic" data-ic="star"></i><span><b>Item Shop</b><small id="navShopSub">New items every 20 min</small></span></span>';
     garage.after(b); try { paintIcons(b); } catch {}
-    b.onclick = () => openShop();
+    b.onclick = openShop;
   }
-  chip.onclick = () => openShop();
 
-  // ---------- the shop window ----------
-  const pop = document.createElement("div"); pop.id = "npShop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-modal", "true"); pop.setAttribute("aria-labelledby", "npShopT");
-  pop.innerHTML = '<div class="sc"><button class="np-x" type="button" aria-label="Close">×</button>'
-    + '<div class="sh"><h2 id="npShopT">ITEM <span>SHOP</span></h2><span class="bal">' + coinSvg + '<span id="npShopBal">0</span></span><span class="tmr">New items in <b id="npShopTmr">--:--</b></span></div>'
-    + '<h3>Featured</h3><div class="feat" id="npShopFeat"></div><h3>Today\'s items</h3><div class="grid" id="npShopGrid"></div>'
-    + '<p class="foot">Earn Nitro Coins from every match (more for wins, goals and MVP), quests and level-ups. Black Market items are animated. Items you buy are in your Garage.</p></div>';
-  document.body.append(pop);
-  try { POPUPS.unshift("npShop"); } catch {}
-  const close = () => { pop.hidden = true; };
-  pop.querySelector(".np-x").onclick = close;
-  pop.addEventListener("click", e => { if (e.target === pop) close(); });
-  addEventListener("keydown", e => { if (!pop.hidden && e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
   const api = window.NPProgressAPI;
-  let cur = null, shown = "";
-  const localRot = () => { const slot = G.slotOf(Date.now()); return { slot, ends: (slot + 1) * G.SLOT, items: G.rotation(slot).map(x => ({ kind: x.kind, i: BASE[x.kind] + x.gi, price: x.price, feat: x.feat })) }; };
+  let cur = null, shown = "", tab = "featured";
+  const carCtx = () => (typeof NPPaints === "object" && NPPaints.BASE) ? { carBase: NPPaints.BASE, paints: NPPaints.PAINTS.length, carOk: i => !!(CARS[i] && CARS[i].painted), tier: P => (NPPaints.PAINTS[P] && NPPaints.PAINTS[P].tier) || 0 } : null;
+  function localRot() {
+    const slot = G.slotOf(Date.now()), rot = G.rotation(slot, carCtx());
+    const fix = x => x.kind === "body" ? { kind: "body", i: x.ci, price: x.price, feat: 0 } : { kind: x.kind, i: BASE[x.kind] + x.gi, price: x.price, feat: x.feat };
+    return { slot, ends: (slot + 1) * G.SLOT, feat: rot.feat.map(fix), cats: Object.fromEntries(Object.entries(rot.cats).map(([k, l]) => [k, l.map(fix)])) };
+  }
   function art(kind, i) {
     if (kind === "title") { const T = TITLES[i], d = h("div", "tt", T.name); d.style.color = T.col; if (T.g) d.style.textShadow = "0 0 14px " + T.col; return d; }
     if (kind === "banner") { const d = itemThumb("banner", i), B = BANNERS[i]; if (B.anim) d.classList.add("npban" + B.anim); return d; }
     return itemThumb(kind, i);
   }
+  const rarOf = (kind, it) => kind === "body" && it.painted && typeof NPPaints === "object" ? [1, 2, 3, 5, 6][NPPaints.PAINTS[it.painted[1]].tier] : it.rar;
   function card(x) {
     const it = listOf(x.kind)[x.i]; if (!it) return document.createElement("span");
-    const own = owns(x.kind, x.i), poor = !own && (profile.coins | 0) < x.price, bm = it.rar === 6;
+    const rar = rarOf(x.kind, it), own = owns(x.kind, x.i), poor = !own && (profile.coins | 0) < x.price, bm = rar === 6 && x.kind !== "body";
     const b = document.createElement("button"); b.type = "button"; b.className = "it" + (own ? " own" : poor ? " poor" : "") + (bm ? " bm" : "");
-    b.style.setProperty("--rc", RARITIES[it.rar][1]);
+    b.style.setProperty("--rc", RARITIES[rar][1]);
     const a = h("div", "art"); a.append(art(x.kind, x.i));
-    if (bm) a.append(h("span", "tag", "Animated"));
-    else if (x.feat) a.append(h("span", "tag", "Featured"));
-    const nm = h("div", "nm"); nm.append(h("b", "", it.name)); const sm = h("small", ""); const ri = document.createElement("i"); ri.textContent = RARITIES[it.rar][0]; sm.append(ri, " · " + (bm && x.kind === "decal" ? "Animated decal" : bm ? "Animated banner" : KIND_NAME[x.kind])); nm.append(sm);
+    if (bm) a.append(h("span", "tag", "Animated")); else if (x.feat) a.append(h("span", "tag", "Featured"));
+    const nm = h("div", "nm"); nm.append(h("b", "", it.name)); const sm = h("small", ""); const ri = document.createElement("i"); ri.textContent = RARITIES[rar][0];
+    sm.append(ri, " · " + (bm && x.kind === "decal" ? "Animated decal" : bm ? "Animated banner" : KIND_NAME[x.kind])); nm.append(sm);
     const pr = h("span", "pr"); if (own) pr.textContent = "Owned"; else { pr.innerHTML = coinSvg; pr.append(fmt(x.price)); }
     const info = h("div", "info"); info.append(nm, pr);
     b.append(h("div", "bar"), a, info);
-    b.setAttribute("aria-label", it.name + ", " + RARITIES[it.rar][0] + " " + KIND_NAME[x.kind] + (own ? ", owned" : ", " + x.price + " Nitro Coins"));
+    b.setAttribute("aria-label", it.name + ", " + RARITIES[rar][0] + " " + KIND_NAME[x.kind] + (own ? ", owned" : ", " + x.price + " Nitro Coins"));
     b.onclick = () => buy(x, it);
     return b;
   }
   function render(force) {
-    const r = cur || localRot(), key = r.slot + "|" + (profile.coins | 0) + "|" + r.items.map(x => owns(x.kind, x.i) ? 1 : 0).join("");
+    const r = cur || localRot();
+    const key = r.slot + "|" + tab + "|" + (profile.coins | 0) + "|" + [...r.feat, ...Object.values(r.cats).flat()].map(x => owns(x.kind, x.i) ? 1 : 0).join("");
     if (!force && key === shown) return; shown = key;
-    const F = $("npShopFeat"), Gd = $("npShopGrid"); F.innerHTML = ""; Gd.innerHTML = "";
-    for (const x of r.items) (x.feat ? F : Gd).append(card(x));
+    const T = $("shopTabs"); T.innerHTML = "";
+    for (const [id, name] of CAT_TABS) {
+      const n = id === "featured" ? r.feat.length : (r.cats[id] || []).length;
+      const b = document.createElement("button"); b.type = "button"; b.className = "stab" + (tab === id ? " on" : ""); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(tab === id));
+      b.append(name, h("small", "", String(n))); b.onclick = () => { tab = id; render(true); }; T.append(b);
+    }
+    const B = $("shopBody"); B.innerHTML = "";
+    if (tab === "featured") {
+      const f = h("div", "feat"); for (const x of r.feat) f.append(card(x)); B.append(h("h3", "", "Featured"), f);
+      // one pick from each category, to jump straight to it
+      const p = h("div", "picks");
+      for (const [id, name] of CAT_TABS.slice(1)) {
+        const x = (r.cats[id] || [])[0]; if (!x) continue;
+        const b = document.createElement("button"); b.type = "button"; b.className = "pick";
+        const a = h("div", "art"); a.append(art(x.kind, x.i)); const t = h("b", "", name); const ii = document.createElement("i"); ii.textContent = (r.cats[id] || []).length + " items ›"; t.append(ii);
+        b.append(a, t); b.onclick = () => { tab = id; render(true); }; p.append(b);
+      }
+      B.append(h("h3", "", "In the shop now"), p);
+    } else {
+      const list = r.cats[tab] || [], g = h("div", "grid" + (list.length === 6 ? " six" : ""));
+      for (const x of list) g.append(card(x));
+      if (!list.length) g.append(h("div", "note", "Nothing here right now. New items arrive soon!"));
+      B.append(g);
+    }
     showCoins();
   }
   function tick() {
-    if (pop.hidden) return;
+    if (screen !== "shop" || scr.hidden) return;
     const r = cur || localRot(), left = Math.max(0, r.ends - Date.now());
     setTxt("npShopTmr", Math.floor(left / 60000) + ":" + String(Math.floor(left / 1000) % 60).padStart(2, "0"));
     if (left <= 0 || G.slotOf(Date.now()) !== r.slot) { cur = null; load(); }
@@ -249,22 +328,20 @@
   }
   async function load() {
     cur = localRot(); render(true);
-    try { if (api && window.npAccounts && window.npAccounts.user()) { const s = await api.call("shop", { id: crypto.randomUUID() }); if (s && Array.isArray(s.items)) { cur = s; if (Number.isFinite(s.coins)) profile.coins = s.coins; render(true); } } } catch {}
+    try { if (api && window.npAccounts && window.npAccounts.user()) { const s = await api.call("shop", { id: crypto.randomUUID() }); if (s && s.cats && s.feat) { cur = s; if (Number.isFinite(s.coins)) profile.coins = s.coins; render(true); } } } catch {}
   }
-  function openShop() { pop.hidden = false; load(); tick(); }
-  window.npOpenShop = openShop;
-  (function pump() { if (!pop.hidden) tick(); requestAnimationFrame(pump); })();
-  setInterval(() => { if (!pop.hidden) tick(); }, 1000);
+  (function pump() { tick(); requestAnimationFrame(pump); })();
   function buy(x, it) {
     if (owns(x.kind, x.i)) { toast(it.name + " is in your Garage"); return; }
     if (!window.npAccounts || !window.npAccounts.user()) { toast("Sign in to use the Item Shop"); return; }
     if ((profile.coins | 0) < x.price) { toast("You need " + fmt(x.price - (profile.coins | 0)) + " more Nitro Coins. Play matches and finish quests to earn them."); return; }
-    confirmBox("Buy " + it.name + "?", RARITIES[it.rar][0] + " " + KIND_NAME[x.kind] + " for " + fmt(x.price) + " Nitro Coins. You'll have " + fmt((profile.coins | 0) - x.price) + " left.", "Buy", async () => {
+    const rar = rarOf(x.kind, it);
+    confirmBox("Buy " + it.name + "?", RARITIES[rar][0] + " " + KIND_NAME[x.kind] + " for " + fmt(x.price) + " Nitro Coins. You'll have " + fmt((profile.coins | 0) - x.price) + " left.", "Buy", async () => {
       try {
         const r = await api.call("shop-buy", { id: crypto.randomUUID(), kind: x.kind, i: x.i });
         if (r && r.profile && typeof NPSecure === "object") NPSecure.apply(r.profile);
         lastCoins = profile.coins;
-        toast("Bought " + it.name + "! Find it in your Garage."); sfx.ready && sfx.ready(); render(true);
+        toast("Bought " + it.name + "! Find it in your Garage."); try { sfx.ready(); } catch {} render(true);
       } catch (e) { toast((e && e.message) || "Couldn't buy that"); load(); }
     }, "Cancel");
   }

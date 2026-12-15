@@ -3,7 +3,7 @@ import {ApiError,reply,identify,readJson,firebaseDoc,ADMIN_UID} from './firebase
 import {catalog,Ranked,economy,levelInfo} from './reward-rules.js';
 import {questDropRar,MATCH_DROP_CHANCE,matchDropRar} from './quest-drops.js';
 import {cleanEv,snowQuests,openChristmasDrop,claimAdvent} from './snowdrift.js';
-import {paintedDrop,PAINTED_DROP_CHANCE,migratePainted} from './paints.js';
+import {paintedDrop,PAINTED_DROP_CHANCE,migratePainted,PAINTS} from './paints.js';
 import {badName,safeName,filterText} from './moderation.js';
 import {MATCH_SECONDS} from './room-guard.js';
 import {shopNow} from './shop-catalog.js';
@@ -206,7 +206,7 @@ export class Progress extends DurableObject{
    await this.ctx.storage.transaction(async tx=>{await tx.put(tKey(uid,other),msgs);await tx.put(ibKey(uid),trim(mine));await tx.put(ibKey(other),trim(theirs));});
    return reply({ok:true,msg});
   }
-  if(b.action==='shop'){const sh=shopNow(catalog,now);return reply({...sh,now,coins:p.coins|0});}
+  if(b.action==='shop'){const sh=shopNow(catalog,now,PAINTS);return reply({...sh,now,coins:p.coins|0});}
   if(b.action==='leaderboard-get'){if(!ID.test(b.uid||''))throw new ApiError('Invalid player');return reply({row:await this.ctx.storage.get('lb:'+b.uid)||null});}
   // Idempotency keys survive refreshes and retrying a lost response.
   if(!midOK.test(b.id||''))throw new ApiError('Missing action ID');
@@ -293,9 +293,9 @@ export class Progress extends DurableObject{
    result={taken:true,own:q.own};
   }else if(b.action==='shop-buy'){
    // buy an item that is in the shop now (or was, up to 90 s ago: a purchase started just before the change still counts)
-   const k=String(b.kind||''),i=Number(b.i),offer=[...shopNow(catalog,now).items,...shopNow(catalog,now-90000).items].find(x=>x.kind===k&&x.i===i);
+   const k=String(b.kind||''),i=Number(b.i),offer=[...shopNow(catalog,now,PAINTS).items,...shopNow(catalog,now-90000,PAINTS).items].find(x=>x.kind===k&&x.i===i);
    if(!offer)throw new ApiError("That item isn't in the shop any more",409);
-   const it=catalog[k]?.[i];if(!it||!it.shop)throw new ApiError('Invalid item');if(!Array.isArray(p.own[k]))p.own[k]=[];
+   const it=catalog[k]?.[i];if(!it||!(it.shop||it.painted))throw new ApiError('Invalid item');if(!Array.isArray(p.own[k]))p.own[k]=[];
    if(p.own[k].includes(i))throw new ApiError('You already own that',409);
    if((p.coins|0)<offer.price)throw new ApiError('Not enough Nitro Coins',409);
    p.coins=(p.coins|0)-offer.price;p.own[k].push(i);result={bought:{kind:k,i,name:it.name,price:offer.price}};

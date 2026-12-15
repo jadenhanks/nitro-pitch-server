@@ -115,7 +115,7 @@ const patches = [
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112018;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112019;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -187,7 +187,7 @@ const patches = [
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.79\",\n  \"title\": \"Update 5.79: The Item Shop is open!\",\n  \"notes\": [\n    \"New: the Item Shop (main menu, under Garage). 8 items at a time, 2 featured, and a brand new set every 20 minutes.\",\n    \"New: Nitro Coins. Earn them from every match (more for wins, goals and MVP), quests and level-ups, and spend them in the shop. Everyone starts with 500.\",\n    \"Over 1,000 new items: decals, boosts, titles and banners. Black Market items are all animated: decals that flow and glow on your car, and moving banners.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.80\",\n  \"title\": \"Update 5.80: A bigger Item Shop\",\n  \"notes\": [\n    \"The Item Shop is now its own menu (main menu > Item Shop), with tabs: Featured, Cars, Decals, Wheels, Boosts, Goal explosions, Titles and Banners.\",\n    \"New in the shop: painted cars (Titanium White too!), coloured wheels and coloured goal explosions. 32 items at a time, all new every 20 minutes.\",\n    \"Over 1,200 items to collect. Black Market items are animated.\",\n    \"Earn Nitro Coins from every match, quests and level-ups.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",

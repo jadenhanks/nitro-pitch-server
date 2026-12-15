@@ -41,7 +41,7 @@ export function makeShopCatalog() {
     ["Tread", (a, b, c) => `repeating-linear-gradient(60deg,${a} 0 6px,#0b0f1e 6px 12px)`]
   ];
   const ANIM_BANNERS = ["Pulse", "Shimmer", "Rainbow Run"];
-  const out = { decal: [], boost: [], title: [], banner: [] };
+  const out = { decal: [], boost: [], title: [], banner: [], wheel: [], boom: [] };
   // decals: 12 patterns x 14 palettes (Rare .. Exotic) and 12 animated patterns x 8 palettes (Black Market)
   DECAL_PATTERNS.forEach((pat, pi) => PALETTES.slice(0, 14).forEach(([pn, c1, c2, c3], ci) => {
     const rar = 2 + ((pi * 7 + ci * 3) % 4);
@@ -68,28 +68,51 @@ export function makeShopCatalog() {
   ANIM_BANNERS.forEach((an, ai) => PALETTES.slice(ai, ai + 8).forEach(([pn, c1, c2, c3]) => {
     out.banner.push({ name: pn + " " + an, rar: 6, shop: 1, anim: ai + 1, bg: `linear-gradient(90deg,${c1},${c2},${c3},${c1},${c2})` });
   }));
+  // wheels: the 7 rim styles (game wheel indices 1..7) in 12 colours (Rare .. Exotic)
+  const RIMS = ["Five Star", "Turbine", "Mesh", "Dish", "Off-Road", "Blade", "Neon"];
+  RIMS.forEach((rn, ri) => COLORS.slice(0, 12).forEach(([cn, c], ci) => {
+    out.wheel.push({ name: cn + " " + rn, rar: 2 + ((ri + ci * 2) % 4), shop: 1, sw: { base: ri + 1, tint: c } });
+  }));
+  // goal explosions: the 15 effects (game explosion indices 1..15) in 10 colours (Very Rare .. Exotic)
+  const BOOM_FX = ["Fireworks", "Shockwave", "Vortex", "Supernova", "Meteor", "Black Hole", "Phoenix", "Storm", "Confetti", "Ice", "Nuke", "Pixel", "Galaxy", "Finale", "Neon Wave"];
+  BOOM_FX.forEach((bn, bi) => COLORS.filter((_, i) => i % 3 !== 2).slice(0, 10).forEach(([cn, c], ci) => {
+    out.boom.push({ name: cn + " " + bn, rar: 3 + ((bi + ci) % 3), shop: 1, sb: { base: bi + 1, tint: c } });
+  }));
   for (const k of Object.keys(out)) for (const it of out[k]) { it.price = PRICE[it.rar]; it.lv = 1; }
   const SLOT = 20 * 60 * 1000;
   const total = () => Object.values(out).reduce((s, l) => s + l.length, 0);
-  // the shop for a 20-minute slot: 2 featured (a Black Market and an Exotic or Import) and 6 more: 2 decals, a boost, a
-  // title, a banner and one more of anything. Indices are positions in this generator's lists (add the list's base).
-  function rotation(slot) {
+  // painted cars in the shop, by paint tier (0 common .. 4 Titanium White)
+  const CAR_PRICE = [500, 800, 1200, 2000, 3500];
+  // The shop for a 20-minute slot, in categories: 2 featured (a Black Market and an Exotic or Import) and then cars 4,
+  // decals 6, wheels 4, boosts 4, goal explosions 4, titles 4, banners 4. Generated items are { kind, gi, price } with gi
+  // a position in this generator's list (add the list's base); painted cars come from ctx:
+  // { carBase, paints, carOk(i) -> bool, tier(paint) -> 0..4 } and are { kind: "body", ci: index, price }.
+  const CATS = [["car", 4], ["decal", 6], ["wheel", 4], ["boost", 4], ["boom", 4], ["title", 4], ["banner", 4]];
+  function rotation(slot, ctx) {
     const r = rng(slot * 7919 + 17), pick = (list, ok) => { const c = list.map((it, i) => i).filter(i => ok(list[i])); return c[Math.floor(r() * c.length)]; };
-    const used = new Set(), items = [];
-    const add = (kind, i, feat) => { if (i == null || used.has(kind + i)) return false; used.add(kind + i); items.push({ kind, gi: i, price: out[kind][i].price, feat: feat ? 1 : 0 }); return true; };
+    const used = new Set(), feat = [], cats = {};
+    const add = (arr, kind, i, f) => { if (i == null || used.has(kind + i)) return false; used.add(kind + i); arr.push({ kind, gi: i, price: out[kind][i].price, feat: f ? 1 : 0 }); return true; };
     const bmKind = r() < 0.75 ? "decal" : "banner";
-    add(bmKind, pick(out[bmKind], it => it.rar === 6), 1);
-    const exKind = ["decal", "boost", "banner"][Math.floor(r() * 3)];
-    add(exKind, pick(out[exKind], it => it.rar === 5 || it.rar === 4), 1);
-    for (const [kind, ok] of [["decal", it => it.rar >= 2 && it.rar <= 4], ["decal", it => it.rar >= 2 && it.rar <= 5], ["boost", () => true], ["title", () => true], ["banner", it => it.rar < 6]]) {
-      for (let t = 0; t < 8 && !add(kind, pick(out[kind], ok), 0); t++);
+    add(feat, bmKind, pick(out[bmKind], it => it.rar === 6), 1);
+    const exKind = ["decal", "boost", "banner", "wheel", "boom"][Math.floor(r() * 5)];
+    add(feat, exKind, pick(out[exKind], it => it.rar === 5 || it.rar === 4), 1);
+    for (const [cat, n] of CATS) {
+      const arr = cats[cat] = [];
+      if (cat === "car") {
+        if (!ctx || !ctx.carBase) continue;
+        for (let t = 0; t < 60 && arr.length < n; t++) {
+          const P = 1 + Math.floor(r() * (ctx.paints - 1)), B = Math.floor(r() * ctx.carBase), ci = ctx.carBase + (P - 1) * ctx.carBase + B;
+          if (!ctx.carOk(ci) || used.has("body" + ci)) continue;
+          used.add("body" + ci); arr.push({ kind: "body", ci, price: CAR_PRICE[ctx.tier(P)] || CAR_PRICE[0], feat: 0 });
+        }
+        continue;
+      }
+      for (let t = 0; t < 40 && arr.length < n; t++) add(arr, cat, pick(out[cat], it => it.rar < 6 || cat === "decal" && arr.length === 0 && r() < 0.15), 0);
     }
-    const anyK = ["decal", "boost", "title", "banner"][Math.floor(r() * 4)];
-    for (let t = 0; t < 8 && !add(anyK, pick(out[anyK], it => it.rar < 6), 0); t++);
-    return items;
+    return { feat, cats };
   }
   const slotOf = now => Math.floor(now / SLOT);
-  return { items: out, PRICE, SLOT, rotation, slotOf, total };
+  return { items: out, PRICE, CAR_PRICE, CATS, SLOT, rotation, slotOf, total };
 }
 export const shopCatalog = makeShopCatalog();
 // append the shop items to a catalog (once); remembers where each list's shop items start
@@ -103,10 +126,13 @@ export function addShopItems(catalog) {
   Object.defineProperty(catalog, 'shopBase', { value: base });
   return catalog;
 }
-// the current shop with catalog indices: [{ kind, i, price, feat }]
-export function shopNow(catalog, now = Date.now()) {
-  const slot = shopCatalog.slotOf(now);
-  return { slot, ends: (slot + 1) * shopCatalog.SLOT, items: shopCatalog.rotation(slot).map(x => ({ kind: x.kind, i: catalog.shopBase[x.kind] + x.gi, price: x.price, feat: x.feat })) };
+// the current shop with catalog indices: { feat: [{ kind, i, price, feat }], cats: { car: [...], decal: [...], ... }, items }
+export function shopNow(catalog, now = Date.now(), paints) {
+  const slot = shopCatalog.slotOf(now), B = catalog.paintedBase || 0;
+  const ctx = B && paints ? { carBase: B, paints: paints.length, carOk: i => !!catalog.body[i] && !!catalog.body[i].painted, tier: P => (paints[P] && paints[P].tier) || 0 } : null;
+  const rot = shopCatalog.rotation(slot, ctx), fix = x => x.kind === 'body' ? { kind: 'body', i: x.ci, price: x.price, feat: 0 } : { kind: x.kind, i: catalog.shopBase[x.kind] + x.gi, price: x.price, feat: x.feat };
+  const feat = rot.feat.map(fix), cats = Object.fromEntries(Object.entries(rot.cats).map(([k, l]) => [k, l.map(fix)]));
+  return { slot, ends: (slot + 1) * shopCatalog.SLOT, feat, cats, items: [...feat, ...Object.values(cats).flat()] };
 }
 // the same generator for the game page (the Worker's bundler wraps functions in __name(...): give the copy that helper)
 export const shopCatalogScript = "window.NPShopGen=(function(){var __name=function(f){return f;};return (" + makeShopCatalog.toString() + ")();})();";

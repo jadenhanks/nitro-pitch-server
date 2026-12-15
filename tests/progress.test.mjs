@@ -216,7 +216,7 @@ test('crossover gift pays once per account: XP, pass XP and three rare drops',as
 });
 test('shop: new accounts get 500 coins, matches pay coins, items are bought once from the current rotation only',async()=>{
  const f=await fixture({dlv:1});const l=await f.call('load');assert.equal(l.profile.coins,500);
- const sh=await f.call('shop');assert.equal(sh.items.length,8);assert.equal(sh.items.filter(x=>x.feat).length,2);assert(sh.ends>sh.now);
+ const sh=await f.call('shop');assert.equal(sh.feat.length,2);assert.deepEqual(Object.keys(sh.cats),['car','decal','wheel','boost','boom','title','banner']);assert.equal(sh.items.length,32);assert(sh.ends>sh.now);
  const cheap=sh.items.slice().sort((a,b)=>a.price-b.price)[0];
  const it=catalog[cheap.kind][cheap.i];assert(it.shop);
  const bad=await f.call('save',{profile:{[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]]:cheap.i}});assert.notEqual(bad.profile[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]],cheap.i);
@@ -224,11 +224,14 @@ test('shop: new accounts get 500 coins, matches pay coins, items are bought once
  assert.equal((await f.call('shop-buy',{id:'b0',kind:'decal',i:notNow})).status,409);
  const b=await f.call('shop-buy',{id:'b1',kind:cheap.kind,i:cheap.i});assert.equal(b.profile.coins,500-cheap.price);assert(b.profile.own[cheap.kind].includes(cheap.i));
  assert.equal((await f.call('shop-buy',{id:'b2',kind:cheap.kind,i:cheap.i})).status,409);
- const bm=sh.items.find(x=>catalog[x.kind][x.i].rar===6);assert(bm&&bm.price===3000);
+ const bm=sh.feat.find(x=>catalog[x.kind][x.i].rar===6);assert(bm&&bm.price===3000);
+ const car=sh.cats.car[0];assert(catalog.body[car.i].painted);assert(car.price>=500);
  assert.equal((await f.call('shop-buy',{id:'b3',kind:bm.kind,i:bm.i})).status,409);
 });
-test('shop catalog: over 1,000 items, every Black Market item is animated and a rotation shows 8',()=>{
+test('shop catalog: over 1,000 items, every Black Market item is animated, each rotation is 2 featured and 7 categories',()=>{
  assert(shopCatalog.total()>=1000);
  for(const [k,l] of Object.entries(shopCatalog.items))for(const it of l)if(it.rar===6)assert(k==='decal'?it.sd.anim:it.anim,it.name);
- for(let s=0;s<200;s++){const r=shopCatalog.rotation(s);assert.equal(r.length,8);assert.equal(new Set(r.map(x=>x.kind+x.gi)).size,8);assert.equal(shopCatalog.items[r[0].kind][r[0].gi].rar,6);}
+ for(let s=0;s<200;s++){const r=shopCatalog.rotation(s,null);assert.equal(r.feat.length,2);assert.equal(shopCatalog.items[r.feat[0].kind][r.feat[0].gi].rar,6);
+  const all=[...r.feat,...Object.values(r.cats).flat()];assert.equal(new Set(all.map(x=>x.kind+x.gi)).size,all.length);
+  for(const [c,n] of shopCatalog.CATS)if(c!=='car')assert.equal(r.cats[c].length,n,c);}
 });
