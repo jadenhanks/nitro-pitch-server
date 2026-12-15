@@ -353,7 +353,7 @@ const NPPaints = (() => {
   const th0 = CarLib.thumb; let TR = null;
   CarLib.thumb = function (bi, o = {}) {
     const isT = !!(CARS[bi] && (CARS[bi].tung || CARS[bi].turtle || CARS[bi].cat)), isCat = !!(CARS[bi] && CARS[bi].cat);
-    if (!painted(bi) && !isT) return th0.call(this, bi, o);
+    if (!painted(bi) && !isT && !(o && DECALS[o.decal] && DECALS[o.decal].sd)) return th0.call(this, bi, o);   // (shop decals are drawn by the shop's build wrapper)
     if (!TR) {
       const cv = document.createElement("canvas"); cv.width = 512; cv.height = 288;
       const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });

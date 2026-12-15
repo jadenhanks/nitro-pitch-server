@@ -21,6 +21,8 @@ import moderationUi from "./moderation.txt";
 import privateMessages from "./messages.txt";
 import menuLayout from "./menu-layout.txt";
 import blastzonePromo from "./blastzone-promo.txt";
+import shopUi from "./shop.txt";
+import {shopCatalogScript} from "./shop-catalog.js";
 import gameHub from "./game-hub.txt";
 import {moderationScript} from "./moderation.js";
 import sideswipe from "./sideswipe.txt";
@@ -113,7 +115,7 @@ const patches = [
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112017;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112018;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -185,7 +187,7 @@ const patches = [
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.78\",\n  \"title\": \"Update 5.78: Jaden's Games\",\n  \"notes\": [\n    \"One account for all of Jaden's Games: came from Blast Zone, REDLINE or Last1Standing? Tap “Log in with your account” and play with the same name.\",\n    \"Crossover gift: open Nitro Pitch from one of our other games and get 10,000 XP, 5,000 Rocket Pass XP and 3 rare drops (Very Rare, Import and Exotic). Once per account.\",\n    \"The Links button opens the other games already logged in, and each of them has a welcome gift too. Blast Zone's is now 2,500 coins + 3 items, right away.\",\n    \"A new loading screen with tips while the game starts.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.79\",\n  \"title\": \"Update 5.79: The Item Shop is open!\",\n  \"notes\": [\n    \"New: the Item Shop (main menu, under Garage). 8 items at a time, 2 featured, and a brand new set every 20 minutes.\",\n    \"New: Nitro Coins. Earn them from every match (more for wins, goals and MVP), quests and level-ups, and spend them in the shop. Everyone starts with 500.\",\n    \"Over 1,000 new items: decals, boosts, titles and banners. Black Market items are all animated: decals that flow and glow on your car, and moving banners.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -745,5 +747,5 @@ export function applyGameFixes(html) {
     }
     html = html.slice(0,index)+after+html.slice(index+before.length);
   }
-  return html.replace("/* NP_DRIVING_UPDATES */", () => drivingUpdates).replace("/* NP_GRAPHICS */", () => graphics).replace("/* NP_SECURE_PROGRESS */", () => secureProgress).replace("/* NP_PLAYER_FEATURES */", () => playerFeatures).replace("/* NP_GAME_POLISH */", () => gamePolish).replace("/* NP_MATCH_EXPERIENCE */", () => matchExperience).replace("/* NP_PHONE_CONTROLS */", () => phoneControls).replace("/* NP_TOUCH_INPUT */", () => touchInput).replace("/* NP_CLAN_EMBLEMS */", () => clanEmblems).replace("/* NP_MOBILE_MENUS */", () => mobileMenus).replace("/* NP_INVITE_ALERTS */", () => inviteAlerts).replace("/* NP_SEASON_UPDATE */", () => [seasonUpdate, seasonRewards, seasonTools, snowdrift, margay, paintsUi, adminMmr, adminRestore, saveWarning, menuMusic, moderationScript, moderationUi, privateMessages, menuLayout, blastzonePromo, "/* NP2D-START (website only: the CrazyGames build removes this block) */", gameHub, sideswipe, sideswipeMenu, "/* NP2D-END */"].join("\n"));
+  return html.replace("/* NP_DRIVING_UPDATES */", () => drivingUpdates).replace("/* NP_GRAPHICS */", () => graphics).replace("/* NP_SECURE_PROGRESS */", () => secureProgress).replace("/* NP_PLAYER_FEATURES */", () => playerFeatures).replace("/* NP_GAME_POLISH */", () => gamePolish).replace("/* NP_MATCH_EXPERIENCE */", () => matchExperience).replace("/* NP_PHONE_CONTROLS */", () => phoneControls).replace("/* NP_TOUCH_INPUT */", () => touchInput).replace("/* NP_CLAN_EMBLEMS */", () => clanEmblems).replace("/* NP_MOBILE_MENUS */", () => mobileMenus).replace("/* NP_INVITE_ALERTS */", () => inviteAlerts).replace("/* NP_SEASON_UPDATE */", () => [seasonUpdate, seasonRewards, seasonTools, snowdrift, margay, paintsUi, adminMmr, adminRestore, saveWarning, menuMusic, moderationScript, moderationUi, privateMessages, menuLayout, blastzonePromo, shopCatalogScript, shopUi, "/* NP2D-START (website only: the CrazyGames build removes this block) */", gameHub, sideswipe, sideswipeMenu, "/* NP2D-END */"].join("\n"));
 }

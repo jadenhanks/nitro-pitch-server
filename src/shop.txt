@@ -1,0 +1,271 @@
+// ---- Item Shop and Nitro Coins ----
+// 1,008 shop items (window.NPShopGen, the same generator the server uses: src/shop-catalog.js) are appended to the
+// decal, boost, title and banner lists. Shop items are yours once bought. Nitro Coins come from matches, quests and
+// level-ups (the server pays them); the shop shows 8 items (2 featured) and changes every 20 minutes. Black Market items
+// are all animated: decals scroll and pulse on the car, banners shimmer.
+(() => {
+  const G = window.NPShopGen;
+  if (!G) return;
+  const LISTS = { decal: DECALS, boost: TRAILS, title: TITLES, banner: BANNERS };
+  const BASE = {};
+  for (const [k, list] of Object.entries(LISTS)) { BASE[k] = list.length; for (const it of G.items[k]) list.push({ ...it }); }
+  window.NPShopBase = BASE;
+  const KIND_NAME = { decal: "Decal", boost: "Boost", title: "Title", banner: "Player banner" };
+  const fmt = n => Number(n || 0).toLocaleString();
+  const coinSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc83d"/><circle cx="12" cy="12" r="7" fill="#ffb21e" stroke="#fff3b0" stroke-width="1.4"/><path d="M13.2 6.5 8.8 13h3l-1 4.5 4.4-6.5h-3z" fill="#5a3200"/></svg>';
+
+  // ---------- shop items are yours once bought ----------
+  const lo = lockOf;
+  lockOf = function (kind, i) { const it = listOf(kind)[i]; if (it && it.shop) return owns(kind, i) ? "" : "In the Item Shop"; return lo.apply(this, arguments); };
+  const sp = sanitizeProfile;
+  sanitizeProfile = function (s) { const o = sp.apply(this, arguments); if (s && Number.isFinite(s.coins)) o.coins = Math.max(0, Math.floor(s.coins)); return o; };
+
+  // ---------- animated banners ----------
+  const css = document.createElement("style");
+  css.textContent = `
+@keyframes npBanMove{from{background-position:0 0}to{background-position:400px 0}}
+@keyframes npBanPulse{0%,100%{filter:brightness(1) saturate(1)}50%{filter:brightness(1.45) saturate(1.4)}}
+@keyframes npBanHue{from{filter:hue-rotate(0deg) saturate(1.3)}to{filter:hue-rotate(360deg) saturate(1.3)}}
+.npban1::before,.npban1.bthumb{animation:npBanPulse 1.6s ease-in-out infinite}
+.npban2::before,.npban2.bthumb{background-size:400px 100%!important;animation:npBanMove 3s linear infinite}
+.npban3::before,.npban3.bthumb{animation:npBanHue 4s linear infinite}
+.npban1,.npban2,.npban3{--anim:1}
+#npCoins{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 12px 0 8px;margin-right:4px;border-radius:9px;border:1px solid rgba(255,200,61,.45);background:linear-gradient(180deg,rgba(60,40,0,.55),rgba(20,14,0,.55));color:#ffe9a8;font:800 15px/1 var(--ui,sans-serif);cursor:pointer;letter-spacing:.02em}
+#npCoins svg{width:22px;height:22px}#npCoins:hover{filter:brightness(1.15)}
+#npShop{position:fixed;inset:0;z-index:66;display:grid;place-items:center;background:rgba(3,6,14,.72);padding:14px}#npShop[hidden]{display:none}
+#npShop .sc{position:relative;width:min(1000px,100%);max-height:calc(100dvh - 28px);overflow-y:auto;background:linear-gradient(170deg,#132049,#0a1230 55%,#080d22);border:1px solid rgba(150,180,255,.3);border-radius:16px;padding:20px 22px 18px;color:#e8eeff;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#npShop .sh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 40px 16px 0}
+#npShop .sh h2{margin:0;font-family:var(--display,"Russo One",sans-serif);font-weight:400;font-size:clamp(24px,3.4vw,34px);letter-spacing:.06em;font-style:italic}
+#npShop .sh h2 span{color:#ffb21e}
+#npShop .bal{display:inline-flex;align-items:center;gap:7px;padding:7px 14px 7px 9px;border-radius:999px;background:rgba(255,200,61,.12);border:1px solid rgba(255,200,61,.4);font:800 16px/1 var(--ui,sans-serif);color:#ffe9a8}
+#npShop .bal svg{width:22px;height:22px}
+#npShop .tmr{margin-left:auto;display:inline-flex;align-items:center;gap:8px;color:#9fb0d4;font:700 13px/1 var(--ui,sans-serif);letter-spacing:.08em;text-transform:uppercase}
+#npShop .tmr b{color:#7ac8ff;font-size:16px;letter-spacing:.04em;min-width:52px}
+#npShop .np-x{position:absolute;top:14px;right:14px;width:36px;height:36px;border-radius:50%;border:1px solid rgba(150,180,255,.35);background:rgba(0,0,0,.35);color:#e8eeff;font-size:21px;cursor:pointer}
+#npShop h3{margin:6px 0 10px;font:800 13px/1 var(--ui,sans-serif);letter-spacing:.18em;text-transform:uppercase;color:#9fb0d4}
+#npShop .feat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:18px}
+#npShop .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#npShop .it{position:relative;display:flex;flex-direction:column;text-align:left;padding:0;border-radius:12px;overflow:hidden;background:#0d1530;border:1px solid rgba(150,180,255,.18);color:inherit;font:inherit;cursor:pointer;transition:transform .15s,box-shadow .15s}
+#npShop .it:hover,#npShop .it:focus-visible{transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,.45),0 0 0 2px var(--rc)}
+#npShop .it .art{position:relative;display:grid;place-items:center;aspect-ratio:16/8.5;background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--rc) 35%,transparent),transparent 70%),linear-gradient(180deg,#1a2550,#0d1530);overflow:hidden}
+#npShop .feat .it .art{aspect-ratio:16/8}
+#npShop .it .art canvas,#npShop .it .art img{width:100%;height:100%;object-fit:contain}
+#npShop .it .art .bthumb{width:86%;height:44%;border-radius:8px}
+#npShop .it .art .tt{font-family:var(--display,"Russo One",sans-serif);font-size:clamp(18px,2.4vw,26px);text-align:center;padding:0 10px}
+#npShop .it .bar{height:4px;background:var(--rc)}
+#npShop .it .info{display:flex;align-items:center;gap:10px;padding:10px 12px 12px}
+#npShop .it .nm{flex:1;min-width:0}
+#npShop .it .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#npShop .it .nm small{display:block;color:#9fb0d4;font-size:12px;margin-top:2px}
+#npShop .it .nm small i{font-style:normal;color:var(--rc);font-weight:700}
+#npShop .it .pr{display:inline-flex;align-items:center;gap:5px;padding:7px 10px;border-radius:8px;background:linear-gradient(#ffb21e,#ff7a00);color:#1a0d00;font:800 14px/1 var(--ui,sans-serif);white-space:nowrap}
+#npShop .it .pr svg{width:16px;height:16px}
+#npShop .it.poor .pr{background:#2a3150;color:#9fb0d4}
+#npShop .it.own .pr{background:#1f6b3a;color:#d6ffe4}
+#npShop .it .tag{position:absolute;top:8px;left:8px;padding:3px 8px;border-radius:5px;background:rgba(0,0,0,.6);color:#fff;font:800 10px/1.3 var(--ui,sans-serif);letter-spacing:.12em;text-transform:uppercase;z-index:1}
+#npShop .it.bm{border-color:transparent}
+#npShop .it.bm::before{content:"";position:absolute;inset:-2px;border-radius:13px;padding:2px;background:conic-gradient(from var(--npa,0deg),#ff4d57,#ffd451,#4dffb0,#4d9bff,#b48cff,#ff4d57);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:npSpin 3s linear infinite;pointer-events:none;z-index:2}
+@property --npa{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes npSpin{to{--npa:360deg}}
+#npShop .it.bm .tag{background:linear-gradient(90deg,#ff4d57,#b48cff)}
+#npShop .foot{margin:16px 0 0;color:#9fb0d4;font-size:13px;line-height:1.45;text-align:center}
+@media (max-width:720px){#npShop .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#npShop .feat{grid-template-columns:1fr}#npShop .tmr{margin-left:0}}
+`;
+  document.head.append(css);
+  const nb = namePlate;
+  namePlate = function (el, ti, bn) {
+    const r = nb.apply(this, arguments);
+    el.classList.remove("npban1", "npban2", "npban3");
+    const b = BANNERS[okBanner(bn)]; if (b && b.anim) el.classList.add("npban" + b.anim);
+    return r;
+  };
+
+  // ---------- generated decals: patterns drawn onto the car's paint texture; Black Market ones animate ----------
+  const DW = 1024, DH = 512, P = 128;
+  const decalSpec = i => { const d = DECALS[i]; return d && d.sd ? d.sd : null; };
+  function drawPattern(g, e, sd) {
+    const [c1, c2, c3] = sd.c, W = DW, H = DH, pi = sd.pat;
+    const glow = (ctx, col, blur) => { ctx.shadowColor = col; ctx.shadowBlur = blur; };
+    g.save(); e.save(); g.globalAlpha = 0.92;
+    const both = fn => { fn(g, false); fn(e, true); };
+    const lineSet = (ctx, isE, col, w) => { ctx.strokeStyle = isE ? col : col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.lineJoin = "round"; };
+    if (!sd.anim) {
+      switch (pi) {
+        case 0: both((c, E) => { lineSet(c, E, E ? c3 : c1, 34); for (let x = -H; x < W + H; x += P) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + H * 0.6, 0); c.stroke(); } if (!E) { lineSet(c, E, c2, 10); for (let x = -H + 40; x < W + H; x += P) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + H * 0.6, 0); c.stroke(); } } }); break;
+        case 1: both((c, E) => { lineSet(c, E, E ? c3 : c1, 26); for (let x = 0; x < W + P; x += P) { c.beginPath(); c.moveTo(x, H * 0.18); c.lineTo(x + P * 0.55, H * 0.5); c.lineTo(x, H * 0.82); c.stroke(); } if (!E) { lineSet(c, E, c2, 8); for (let x = 40; x < W + P; x += P) { c.beginPath(); c.moveTo(x, H * 0.18); c.lineTo(x + P * 0.55, H * 0.5); c.lineTo(x, H * 0.82); c.stroke(); } } }); break;
+        case 2: both((c, E) => { for (let y = 40, row = 0; y < H; y += 64, row++) for (let x = (row % 2) * 32; x < W + 64; x += 64) { c.fillStyle = E ? c3 : (row + x / 64) % 3 ? c1 : c2; c.beginPath(); c.arc(x, y, 18, 0, 7); c.fill(); } }); break;
+        case 3: both((c, E) => { for (let k = 0; k < 5; k++) { lineSet(c, E, E ? c3 : k % 2 ? c2 : c1, 18); c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, H * (0.18 + k * 0.16) + Math.sin(x / P * Math.PI * 2) * 26); c.stroke(); } }); break;
+        case 4: both((c, E) => { for (let k = 0; k < 3; k++) { lineSet(c, E, E ? c3 : k === 1 ? c2 : c1, 22); c.beginPath(); for (let x = 0; x <= W + 64; x += 64) c.lineTo(x, H * (0.3 + k * 0.2) + (x / 64 % 2 ? -34 : 34)); c.stroke(); } }); break;
+        case 5: both((c, E) => { for (let y = 0, row = 0; y < H + 48; y += 40, row++) for (let x = (row % 2) * 32; x < W + 64; x += 64) { c.beginPath(); c.arc(x, y, 32, 0, Math.PI); c.fillStyle = E ? "#000" : (row % 2 ? c1 : c2); if (!E) c.fill(); c.strokeStyle = E ? c3 : "rgba(0,0,0,.35)"; c.lineWidth = 4; c.stroke(); } }); break;
+        case 6: both((c, E) => { const R = 30, dx = Math.sqrt(3) * R; lineSet(c, E, E ? c3 : c1, 6); for (let j = 0; j * 1.5 * R < H + R; j++) for (let i = 0; i * dx < W + dx; i++) { const cx = i * dx + (j % 2 ? dx / 2 : 0), cy = j * 1.5 * R; c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(cx + Math.cos(a) * (R - 3), cy + Math.sin(a) * (R - 3)); } c.closePath(); if (!E && (i + j) % 5 === 0) { c.fillStyle = c2; c.fill(); } c.stroke(); } }); break;
+        case 7: both((c, E) => { lineSet(c, E, E ? c3 : c1, 5); for (let x = 0; x <= W; x += 64) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); } for (let y = 32; y <= H; y += 64) { c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); } if (!E) { c.fillStyle = c2; for (let x = 0; x <= W; x += 128) for (let y = 32; y <= H; y += 128) c.fillRect(x - 7, y - 7, 14, 14); } }); break;
+        case 8: both((c, E) => { const r = rng(sd.c.join("").length * 31 + 7); for (let k = 0; k < 26; k++) { const x = (k / 26) * W, y = r() * H, s = 40 + r() * 70; c.fillStyle = E ? c3 : k % 3 ? c1 : c2; c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * 0.5, y + s * 0.3); c.lineTo(x - s * 0.4, y + s * 0.6); c.closePath(); c.fill(); } }); break;
+        case 9: both((c, E) => { const r = rng(91 + sd.c[0].length); for (let k = 0; k < 18; k++) { const x = r() * W, y = H * 0.15 + r() * H * 0.7, s = 22 + r() * 40; c.fillStyle = E ? c3 : k % 2 ? c1 : c2; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); for (let d = 0; d < 6; d++) { const a = r() * 7, l = s * (1.2 + r()); c.beginPath(); c.arc(x + Math.cos(a) * l, y + Math.sin(a) * l, s * 0.22, 0, 7); c.fill(); } } }); break;
+        case 10: both((c, E) => { lineSet(c, E, E ? c3 : c1, 14); for (let x = 30; x < W; x += 170) { c.beginPath(); c.moveTo(x, H * 0.12); c.lineTo(x + 50, H * 0.45); c.lineTo(x + 18, H * 0.48); c.lineTo(x + 74, H * 0.88); c.stroke(); } if (!E) { lineSet(c, E, c2, 5); for (let x = 30; x < W; x += 170) { c.beginPath(); c.moveTo(x, H * 0.12); c.lineTo(x + 50, H * 0.45); c.lineTo(x + 18, H * 0.48); c.lineTo(x + 74, H * 0.88); c.stroke(); } } }); break;
+        default: both((c, E) => { const r = rng(55); lineSet(c, E, E ? c3 : c1, 6); for (let k = 0; k < 22; k++) { let x = r() * W, y = H * 0.1 + r() * H * 0.8; c.beginPath(); c.moveTo(x, y); for (let s = 0; s < 4; s++) { if (s % 2) y += (r() - 0.5) * 140; else x += 40 + r() * 90; c.lineTo(x, y); } c.stroke(); c.fillStyle = E ? c3 : c2; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); } }); break;
+      }
+    } else {
+      // animated: everything repeats every P px along the car so the scroll loops seamlessly
+      glow(e, c3, 18);
+      switch (pi) {
+        case 0: both((c, E) => { for (let k = 0; k < 4; k++) { lineSet(c, E, E ? c3 : [c1, c2][k % 2], E ? 10 : 16); c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, H * (0.2 + k * 0.2) + Math.sin((x / P + k * 0.25) * Math.PI * 2) * 22); c.stroke(); } }); break;
+        case 1: both((c, E) => { const R = 32, dx = 64; lineSet(c, E, E ? c3 : c1, 7); for (let j = 0; j * 1.5 * R < H + R; j++) for (let x = (j % 2) * 32; x < W + 64; x += dx) { const cy = j * 1.5 * R; c.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; c.lineTo(x + Math.cos(a) * 28, cy + Math.sin(a) * 28); } c.closePath(); c.stroke(); if (!E && (x / 64 + j) % 4 === 0) { c.fillStyle = c2; c.fill(); } } }); break;
+        case 2: both((c, E) => { for (let k = 0; k < 7; k++) { const hue = (k / 7) * 360; lineSet(c, E, `hsl(${hue},100%,${E ? 55 : 58}%)`, 22); c.beginPath(); for (let x = 0; x <= W; x += 8) c.lineTo(x, H * (0.12 + k * 0.12) + Math.sin(x / P * Math.PI * 2) * 30); c.stroke(); } }); break;
+        case 3: both((c, E) => { lineSet(c, E, E ? c3 : c1, E ? 8 : 12); for (let x = 0; x < W; x += P) { c.beginPath(); c.moveTo(x + 10, H * 0.1); c.lineTo(x + 70, H * 0.42); c.lineTo(x + 36, H * 0.46); c.lineTo(x + 104, H * 0.9); c.stroke(); } }); break;
+        case 4: both((c, E) => { for (let x = 0; x < W; x += 32) { c.fillStyle = E ? (x / 32 % 4 === 0 ? c3 : "#000") : (x / 32 % 4 === 0 ? c2 : c1); c.globalAlpha = E ? 1 : 0.85; c.fillRect(x, H * 0.12, x / 32 % 4 === 0 ? 10 : 4, H * 0.76); } c.globalAlpha = 1; }); break;
+        case 5: both((c, E) => { for (let y = 0; y < H; y += 16) for (let x = 0; x < W; x += 16) { const v = Math.sin(x / P * Math.PI * 2) + Math.sin((x / P * 2 + y / 90) * Math.PI) + Math.sin(y / 70); if (v > 0.6) { c.fillStyle = E ? c3 : v > 1.6 ? c2 : c1; c.globalAlpha = E ? Math.min(1, v - 0.6) : 0.9; c.fillRect(x, y, 16, 16); } } c.globalAlpha = 1; }); break;
+        case 6: both((c, E) => { const r = rng(777); for (let k = 0; k < 90; k++) { const x = Math.floor(r() * 8) * P + r() * P, y = r() * H, s = 2 + r() * 5; c.fillStyle = E ? "#fff" : k % 3 ? c2 : "#fff"; c.beginPath(); c.arc(x % W, y, s, 0, 7); c.fill(); } if (!E) { c.fillStyle = c1; c.globalAlpha = 0.35; c.fillRect(0, 0, W, H); c.globalAlpha = 1; } }); break;
+        case 7: both((c, E) => { const r = rng(4242); c.font = "bold 26px monospace"; for (let x = 0; x < W; x += 32) for (let y = 20; y < H; y += 30) if (r() < 0.55) { c.fillStyle = E ? c3 : r() < 0.2 ? c2 : c1; c.globalAlpha = E ? 0.4 + r() * 0.6 : 1; c.fillText(String.fromCharCode(0x30 + Math.floor(r() * 42)), x, y); } c.globalAlpha = 1; }); break;
+        case 8: both((c, E) => { for (let x = 0; x < W; x += 64) { const gr = c.createLinearGradient(0, H, 0, H * 0.15); gr.addColorStop(0, E ? c3 : c1); gr.addColorStop(0.6, E ? c3 : c2); gr.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gr; c.beginPath(); c.moveTo(x, H); c.quadraticCurveTo(x + 10, H * 0.55, x + 32, H * (0.15 + (x / 64 % 3) * 0.08)); c.quadraticCurveTo(x + 54, H * 0.55, x + 64, H); c.closePath(); c.fill(); } }); break;
+        case 9: both((c, E) => { for (let k = 0; k < 3; k++) { const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.5, [c1, c2, c3][k]); gr.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = gr; c.globalAlpha = E ? 0.7 : 0.75; c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x += 8) c.lineTo(x, H * (0.35 + k * 0.12) + Math.sin((x / P + k / 3) * Math.PI * 2) * 40); c.lineTo(W, H); c.closePath(); c.fill(); } c.globalAlpha = 1; }); break;
+        case 10: both((c, E) => { for (let x = 0; x < W; x += 64) { lineSet(c, E, E ? c3 : (x / 64) % 2 ? c2 : c1, 14); c.beginPath(); c.moveTo(x, H * 0.2); c.lineTo(x + 36, H * 0.5); c.lineTo(x, H * 0.8); c.stroke(); } }); break;
+        default: both((c, E) => { const r = rng(1312); for (let k = 0; k < 70; k++) { const x = Math.floor(r() * (W / 16)) * 16, y = Math.floor(r() * (H / 12)) * 12, w = 16 * (1 + Math.floor(r() * 5)), h = 12 * (1 + Math.floor(r() * 2)); c.fillStyle = E ? (r() < 0.5 ? c3 : "#000") : [c1, c2, c3][k % 3]; c.fillRect(x, y, w, h); } }); break;
+      }
+    }
+    g.restore(); e.restore();
+  }
+  const genTex = new Map();
+  function decalTex(baseImg, d, sd) {
+    const key = d + "|" + (baseImg.__npk || (baseImg.__npk = Math.random().toString(36).slice(2)));
+    if (genTex.has(key)) return genTex.get(key);
+    const half = document.createElement("canvas"); half.width = DW; half.height = DH;
+    const eh = document.createElement("canvas"); eh.width = DW; eh.height = DH;
+    const g = half.getContext("2d"), e = eh.getContext("2d");
+    g.drawImage(baseImg, 0, 0, DW, DH, 0, 0, DW, DH);
+    e.fillStyle = "#000"; e.fillRect(0, 0, DW, DH);
+    drawPattern(g, e, sd);
+    if (!sd.anim) { for (const c of [g, e]) { c.save(); c.globalCompositeOperation = "source-over"; } g.drawImage(baseImg, 0, 0, 10, DH, 0, 0, 10, DH); g.drawImage(baseImg, DW - 10, 0, 10, DH, DW - 10, 0, 10, DH); e.fillStyle = "#000"; e.fillRect(0, 0, 10, DH); e.fillRect(DW - 10, 0, 10, DH); g.restore(); e.restore(); }
+    const full = src => { const f = document.createElement("canvas"); f.width = DW; f.height = DH * 2; const c = f.getContext("2d"); c.drawImage(src, 0, 0); c.save(); c.translate(0, DH * 2); c.scale(1, -1); c.drawImage(src, 0, 0); c.restore(); return f; };
+    const toTex = f => { const t = new THREE.CanvasTexture(f); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (sd.anim) t.wrapS = THREE.RepeatWrapping; return t; };
+    const out = { map: toTex(full(half)), em: toTex(full(eh)) };
+    genTex.set(key, out);
+    return out;
+  }
+  const genMat = new Map();
+  const bShop = CarLib.build;
+  CarLib.build = function (bi, o) {
+    const car = bShop.apply(this, arguments);
+    const d = o && o.decal, sd = decalSpec(d);
+    if (!sd) return car;
+    try {
+      const mesh = car.g.children.find(c => c.isMesh && c.material && /^carlib-paint-/.test(c.material.name || ""));
+      if (!mesh) return car;
+      const base = mesh.material, img = base.map && base.map.image; if (!img) return car;
+      const k = base.uuid + "|" + d;
+      let m = genMat.get(k);
+      if (!m) {
+        const t = decalTex(img, d, sd);
+        m = base.clone(); m.map = t.map; m.emissiveMap = t.em; m.emissive = new THREE.Color(0xffffff); m.emissiveIntensity = sd.anim ? 1.5 : 0.8; m.name = base.name + "-shop";
+        m.userData.anim = !!sd.anim; m.userData.pat = sd.pat;
+        genMat.set(k, m);
+      }
+      mesh.material = m;
+      if (m.userData.anim) {
+        const speed = [0.12, 0.05, 0.1, 0.22, 0.35, 0.08, 0.04, 0.3, 0.18, 0.06, 0.4, 0.25][sd.pat] || 0.12;
+        mesh.onBeforeRender = () => {
+          const t = performance.now() / 1000, off = (t * speed) % 1;
+          m.map.offset.x = off; m.emissiveMap.offset.x = off;
+          m.emissiveIntensity = 1.2 + 0.9 * (0.5 + 0.5 * Math.sin(t * (sd.pat === 1 ? 4 : 2.2)));
+          if (sd.pat === 2 || sd.pat === 11) m.emissive.setHSL((t * 0.15) % 1, 1, 0.6); else m.emissive.setRGB(1, 1, 1);
+        };
+      }
+    } catch {}
+    return car;
+  };
+
+  // ---------- coins: top-bar counter, and a note when you earn some ----------
+  const chip = document.createElement("button"); chip.type = "button"; chip.id = "npCoins"; chip.title = "Nitro Coins: open the Item Shop";
+  chip.innerHTML = coinSvg + '<span id="npCoinsN">0</span>';
+  const sb = $("soundBtn"), bar = sb && sb.parentNode; if (bar) bar.insertBefore(chip, bar.firstChild);
+  let lastCoins = null;
+  const showCoins = () => { const n = profile.coins | 0; setTxt("npCoinsN", fmt(n)); const s = $("npShopBal"); if (s) s.textContent = fmt(n); };
+  setInterval(() => {
+    const n = Number.isFinite(profile.coins) ? profile.coins : null;
+    if (n != null && lastCoins != null && n > lastCoins) toast("+" + fmt(n - lastCoins) + " Nitro Coins");
+    if (n != null) lastCoins = n;
+    showCoins();
+  }, 1500);
+
+  // ---------- the Shop button in the main menu (after Garage) ----------
+  const garage = $("navGarage");
+  if (garage) {
+    const b = document.createElement("button"); b.className = "nb"; b.id = "navShop2"; b.type = "button";
+    b.innerHTML = '<span><i class="ic" data-ic="star"></i><span><b>Item Shop</b><small id="navShopSub">New items every 20 min</small></span></span>';
+    garage.after(b); try { paintIcons(b); } catch {}
+    b.onclick = () => openShop();
+  }
+  chip.onclick = () => openShop();
+
+  // ---------- the shop window ----------
+  const pop = document.createElement("div"); pop.id = "npShop"; pop.hidden = true; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-modal", "true"); pop.setAttribute("aria-labelledby", "npShopT");
+  pop.innerHTML = '<div class="sc"><button class="np-x" type="button" aria-label="Close">×</button>'
+    + '<div class="sh"><h2 id="npShopT">ITEM <span>SHOP</span></h2><span class="bal">' + coinSvg + '<span id="npShopBal">0</span></span><span class="tmr">New items in <b id="npShopTmr">--:--</b></span></div>'
+    + '<h3>Featured</h3><div class="feat" id="npShopFeat"></div><h3>Today\'s items</h3><div class="grid" id="npShopGrid"></div>'
+    + '<p class="foot">Earn Nitro Coins from every match (more for wins, goals and MVP), quests and level-ups. Black Market items are animated. Items you buy are in your Garage.</p></div>';
+  document.body.append(pop);
+  try { POPUPS.unshift("npShop"); } catch {}
+  const close = () => { pop.hidden = true; };
+  pop.querySelector(".np-x").onclick = close;
+  pop.addEventListener("click", e => { if (e.target === pop) close(); });
+  addEventListener("keydown", e => { if (!pop.hidden && e.key === "Escape") { e.stopImmediatePropagation(); e.preventDefault(); close(); } }, true);
+  const api = window.NPProgressAPI;
+  let cur = null, shown = "";
+  const localRot = () => { const slot = G.slotOf(Date.now()); return { slot, ends: (slot + 1) * G.SLOT, items: G.rotation(slot).map(x => ({ kind: x.kind, i: BASE[x.kind] + x.gi, price: x.price, feat: x.feat })) }; };
+  function art(kind, i) {
+    if (kind === "title") { const T = TITLES[i], d = h("div", "tt", T.name); d.style.color = T.col; if (T.g) d.style.textShadow = "0 0 14px " + T.col; return d; }
+    if (kind === "banner") { const d = itemThumb("banner", i), B = BANNERS[i]; if (B.anim) d.classList.add("npban" + B.anim); return d; }
+    return itemThumb(kind, i);
+  }
+  function card(x) {
+    const it = listOf(x.kind)[x.i]; if (!it) return document.createElement("span");
+    const own = owns(x.kind, x.i), poor = !own && (profile.coins | 0) < x.price, bm = it.rar === 6;
+    const b = document.createElement("button"); b.type = "button"; b.className = "it" + (own ? " own" : poor ? " poor" : "") + (bm ? " bm" : "");
+    b.style.setProperty("--rc", RARITIES[it.rar][1]);
+    const a = h("div", "art"); a.append(art(x.kind, x.i));
+    if (bm) a.append(h("span", "tag", "Animated"));
+    else if (x.feat) a.append(h("span", "tag", "Featured"));
+    const nm = h("div", "nm"); nm.append(h("b", "", it.name)); const sm = h("small", ""); const ri = document.createElement("i"); ri.textContent = RARITIES[it.rar][0]; sm.append(ri, " · " + (bm && x.kind === "decal" ? "Animated decal" : bm ? "Animated banner" : KIND_NAME[x.kind])); nm.append(sm);
+    const pr = h("span", "pr"); if (own) pr.textContent = "Owned"; else { pr.innerHTML = coinSvg; pr.append(fmt(x.price)); }
+    const info = h("div", "info"); info.append(nm, pr);
+    b.append(h("div", "bar"), a, info);
+    b.setAttribute("aria-label", it.name + ", " + RARITIES[it.rar][0] + " " + KIND_NAME[x.kind] + (own ? ", owned" : ", " + x.price + " Nitro Coins"));
+    b.onclick = () => buy(x, it);
+    return b;
+  }
+  function render(force) {
+    const r = cur || localRot(), key = r.slot + "|" + (profile.coins | 0) + "|" + r.items.map(x => owns(x.kind, x.i) ? 1 : 0).join("");
+    if (!force && key === shown) return; shown = key;
+    const F = $("npShopFeat"), Gd = $("npShopGrid"); F.innerHTML = ""; Gd.innerHTML = "";
+    for (const x of r.items) (x.feat ? F : Gd).append(card(x));
+    showCoins();
+  }
+  function tick() {
+    if (pop.hidden) return;
+    const r = cur || localRot(), left = Math.max(0, r.ends - Date.now());
+    setTxt("npShopTmr", Math.floor(left / 60000) + ":" + String(Math.floor(left / 1000) % 60).padStart(2, "0"));
+    if (left <= 0 || G.slotOf(Date.now()) !== r.slot) { cur = null; load(); }
+    try { if (thumbs.pending) thumbs.pump(); } catch {}
+    render(false);
+  }
+  async function load() {
+    cur = localRot(); render(true);
+    try { if (api && window.npAccounts && window.npAccounts.user()) { const s = await api.call("shop", { id: crypto.randomUUID() }); if (s && Array.isArray(s.items)) { cur = s; if (Number.isFinite(s.coins)) profile.coins = s.coins; render(true); } } } catch {}
+  }
+  function openShop() { pop.hidden = false; load(); tick(); }
+  window.npOpenShop = openShop;
+  (function pump() { if (!pop.hidden) tick(); requestAnimationFrame(pump); })();
+  setInterval(() => { if (!pop.hidden) tick(); }, 1000);
+  function buy(x, it) {
+    if (owns(x.kind, x.i)) { toast(it.name + " is in your Garage"); return; }
+    if (!window.npAccounts || !window.npAccounts.user()) { toast("Sign in to use the Item Shop"); return; }
+    if ((profile.coins | 0) < x.price) { toast("You need " + fmt(x.price - (profile.coins | 0)) + " more Nitro Coins. Play matches and finish quests to earn them."); return; }
+    confirmBox("Buy " + it.name + "?", RARITIES[it.rar][0] + " " + KIND_NAME[x.kind] + " for " + fmt(x.price) + " Nitro Coins. You'll have " + fmt((profile.coins | 0) - x.price) + " left.", "Buy", async () => {
+      try {
+        const r = await api.call("shop-buy", { id: crypto.randomUUID(), kind: x.kind, i: x.i });
+        if (r && r.profile && typeof NPSecure === "object") NPSecure.apply(r.profile);
+        lastCoins = profile.coins;
+        toast("Bought " + it.name + "! Find it in your Garage."); sfx.ready && sfx.ready(); render(true);
+      } catch (e) { toast((e && e.message) || "Couldn't buy that"); load(); }
+    }, "Cancel");
+  }
+})();

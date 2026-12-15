@@ -6,6 +6,7 @@ import {cleanEv,snowQuests,openChristmasDrop,claimAdvent} from './snowdrift.js';
 import {paintedDrop,PAINTED_DROP_CHANCE,migratePainted} from './paints.js';
 import {badName,safeName,filterText} from './moderation.js';
 import {MATCH_SECONDS} from './room-guard.js';
+import {shopNow} from './shop-catalog.js';
 const ID=/^[A-Za-z0-9_-]{1,128}$/, midOK=/^[A-Za-z0-9_-]{1,80}$/;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const n=(v,max=1e9)=>Number.isFinite(v)?clamp(Math.trunc(v),0,max):0;
@@ -15,7 +16,7 @@ export function cleanProfile(raw={}){
  for(const key of ['xp','pxp','pxc','qn','games','wins','goals','saves','mvps','dlv'])p[key]=n(raw[key]);
  p.cm=Number.isFinite(raw.cm)?n(raw.cm,4000):500;p.rt=Number.isFinite(raw.rt)?clamp(Math.trunc(raw.rt),-1,7):-1;
  p.rk=[0,1,2].map(i=>{let r=raw.rk?.[i];if(r&&!Array.isArray(r))r=[r.m,r.p,r.w,r.l,r.pk];return Array.isArray(r)?[n(r[0],4000),n(r[1]),n(r[2]),n(r[3]),clamp(Number.isFinite(r[4])?Math.trunc(r[4]):-1,-1,21)]:[500,0,0,0,-1];});
- for(const[k,list]of Object.entries(catalog))p.own[k]=Array.isArray(raw.own?.[k])?[...new Set(raw.own[k].filter(i=>Number.isInteger(i)&&list[i]&&!list[i].admin))]:[];
+ for(const[k,list]of Object.entries(catalog))p.own[k]=Array.isArray(raw.own?.[k])?[...new Set(raw.own[k].filter(i=>Number.isInteger(i)&&list[i]&&!list[i].admin&&!list[i].shop))]:[];
  p.drops=Array.isArray(raw.drops)?raw.drops.filter(i=>Number.isInteger(i)&&i>=2&&i<=6).slice(0,200):[];
  if(raw.qs&&typeof raw.qs==='object')p.qs=economy(p).cleanQuests(raw.qs);
  p.name=typeof raw.name==='string'?raw.name.slice(0,14):'';p.settings=typeof raw.settings==='string'?raw.settings.slice(0,20000):'';
@@ -29,7 +30,7 @@ export function cleanProfile(raw={}){
 }
 function cloud(p){return {...p,rk:p.rk.map(([m,p,w,l,pk])=>({m,p,w,l,pk})),level:levelInfo(p.xp).lv};}
 function publicRow(p,uid){const best=p.rk.filter(r=>r[1]>=5).sort((a,b)=>b[0]-a[0])[0];return {uid,name:p.name||p.username||'Player',mmr:best?.[0]??0,rank:best?Ranked.info(best[0]).idx:-1,wins:p.wins,goals:p.goals,level:levelInfo(p.xp).lv,ti:p.title,bn:p.banner,clanId:p.clanId||''};}
-function permission(p,k,i,uid){const it=catalog[k]?.[i];if(!it)return false;if(it.admin)return uid===ADMIN_UID||(p.adminItems||[]).includes(k+':'+i);if(p.own[k]?.includes(i))return true;if(it.ev)return false;if(it.lead)return !!p.clanId&&p.clanRole==='owner';if(it.clan)return !!p.clanId; // Clan level visuals are additionally vetted by the Firebase clan client.
+function permission(p,k,i,uid){const it=catalog[k]?.[i];if(!it)return false;if(it.admin)return uid===ADMIN_UID||(p.adminItems||[]).includes(k+':'+i);if(p.own[k]?.includes(i))return true;if(it.ev||it.shop)return false;if(it.lead)return !!p.clanId&&p.clanRole==='owner';if(it.clan)return !!p.clanId; // Clan level visuals are additionally vetted by the Firebase clan client.
  if(it.tier>=0)return p.rt>=it.tier;if(it.qn)return p.qn>=it.qn;if(it.pass)return economy(p).passTier()>=it.pass;if(it.drop)return false;return levelInfo(p.xp).lv>=(it.lv||1);}
 // trading: drop items, painted cars, and anything else you own only because it was given to you (an admin gift).
 // Not admin designs, event or clan items, or items your level / rank / quests / pass would unlock anyway (trading
@@ -58,7 +59,9 @@ export function awardMatch(p,e,now=Date.now(),averages=[500,500],random=Math.ran
   for(const t of rank.newTiers)E.addDrop([2,2,3,3,4,4,5,6][t]??2);
  }else if(e.online&&e.kind==='casual')p.cm=clamp(p.cm+Math.round(15*((e.won?1:0)-1/(1+10**((averages[1-e.team]-averages[e.team])/400)))),0,4000);
  p.ab=null;const drops=E.grantLevelDrops();
- return {snow,before,after:levelInfo(p.xp),xpGain:lines.reduce((s,l)=>s+l[1],0),lines,kind:e.kind,rank,mid:e.mid,pass:{from:passFrom,tiers,px},quests,drops,extraDrops,clanContribution:{xp:(e.won?100:0)+20*st[1],wins:e.won?1:0,goals:st[1],cvw:0,cvl:0}};
+ // Nitro Coins: a match (half offline), a win, goals (up to 5), MVP, each quest finished (50 daily, 200 weekly), each level
+ const cMatch=Math.round((20+(e.won?20:0)+5*Math.min(5,st[1]|0)+(mv?10:0))*k),cQuest=quests.reduce((s,q)=>s+(/^Weekly/.test(q.text)?200:50),0),cLevel=100*Math.max(0,levelInfo(p.xp).lv-before.lv),coinsEarned=cMatch+cQuest+cLevel;p.coins=(p.coins|0)+coinsEarned;
+ return {coins:{total:coinsEarned,match:cMatch,quests:cQuest,levels:cLevel},snow,before,after:levelInfo(p.xp),xpGain:lines.reduce((s,l)=>s+l[1],0),lines,kind:e.kind,rank,mid:e.mid,pass:{from:passFrom,tiers,px},quests,drops,extraDrops,clanContribution:{xp:(e.won?100:0)+20*st[1],wins:e.won?1:0,goals:st[1],cvw:0,cvl:0}};
 }
 /** Crossover gift (see the 'crossover' action): XP, Rocket Pass XP and three drops (rarity 4, 5 and 6). */
 export const CROSSOVER={xp:10000,px:5000,drops:[4,5,6]};
@@ -83,6 +86,7 @@ export class Progress extends DurableObject{
   if(p&&(p.nameLock&&p.name!==p.nameLock||!p.nameLock&&p.name&&badName(p.name))){p.name=p.nameLock||safeName(p.name);await this.ctx.storage.put(key,p);}
   if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.put(key,p);await this.ctx.storage.put('lb:'+uid,publicRow(p,uid));}
   if(!p.clanChecked||Date.now()-p.clanChecked>60000){const membership=await firebaseDoc('clanMembers/'+uid,token);p.clanId=membership?.clanId||'';p.clanRole=membership?.role||'';p.clanChecked=Date.now();await this.ctx.storage.put(key,p);}
+  if(!Number.isInteger(p.coins)){p.coins=500;await this.ctx.storage.put(key,p);}   // everyone starts with 500 Nitro Coins
   return p;
  }
  async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});}
@@ -202,6 +206,7 @@ export class Progress extends DurableObject{
    await this.ctx.storage.transaction(async tx=>{await tx.put(tKey(uid,other),msgs);await tx.put(ibKey(uid),trim(mine));await tx.put(ibKey(other),trim(theirs));});
    return reply({ok:true,msg});
   }
+  if(b.action==='shop'){const sh=shopNow(catalog,now);return reply({...sh,now,coins:p.coins|0});}
   if(b.action==='leaderboard-get'){if(!ID.test(b.uid||''))throw new ApiError('Invalid player');return reply({row:await this.ctx.storage.get('lb:'+b.uid)||null});}
   // Idempotency keys survive refreshes and retrying a lost response.
   if(!midOK.test(b.id||''))throw new ApiError('Missing action ID');
@@ -286,6 +291,14 @@ export class Progress extends DurableObject{
    q.own[k]=q.own[k].filter(v=>v!==i);q.itemTaken={kind:k,i,at:now};
    if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{taken:true},at:now});});return response({taken:true,own:q.own});}
    result={taken:true,own:q.own};
+  }else if(b.action==='shop-buy'){
+   // buy an item that is in the shop now (or was, up to 90 s ago: a purchase started just before the change still counts)
+   const k=String(b.kind||''),i=Number(b.i),offer=[...shopNow(catalog,now).items,...shopNow(catalog,now-90000).items].find(x=>x.kind===k&&x.i===i);
+   if(!offer)throw new ApiError("That item isn't in the shop any more",409);
+   const it=catalog[k]?.[i];if(!it||!it.shop)throw new ApiError('Invalid item');if(!Array.isArray(p.own[k]))p.own[k]=[];
+   if(p.own[k].includes(i))throw new ApiError('You already own that',409);
+   if((p.coins|0)<offer.price)throw new ApiError('Not enough Nitro Coins',409);
+   p.coins=(p.coins|0)-offer.price;p.own[k].push(i);result={bought:{kind:k,i,name:it.name,price:offer.price}};
   }else if(b.action==='holiday-drop'){const got=openChristmasDrop(p,catalog,()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,now);if(!got)throw new ApiError('You have no Christmas Drops to open',409);result={got};
   }else if(b.action==='advent'){const got=claimAdvent(p,catalog,now,b.day);if(!got)throw new ApiError('That door can\u2019t be opened',409);result=got;
   }else if(b.action==='crossover'){

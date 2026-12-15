@@ -8,6 +8,7 @@ import {ApiError,reply} from '../src/firebase-auth.js';
 import * as Paints from '../src/paints.js';
 import {badName,safeName,filterText} from '../src/moderation.js';
 import * as QuestDrops from '../src/quest-drops.js';
+import {shopNow,shopCatalog} from '../src/shop-catalog.js';
 import {validCar,validGame,validHit,resultEvidence,MATCH_SECONDS} from '../src/room-guard.js';
 import {readFileSync} from 'node:fs';
 const source=(await readFile(new URL('../src/progress.js',import.meta.url),'utf8')).replace(/^import .*;$/gm,'').replaceAll('export ','');
@@ -16,7 +17,7 @@ async function fixture(raw={}){
  const clone=v=>v===undefined?undefined:structuredClone(v);
  const storage={get:async k=>clone(data.get(k)),put:async(k,v)=>data.set(k,clone(v)),list:async({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),transaction:async fn=>{const snapshot=clone(data);try{return await fn(storage);}catch(e){data.clear();for(const[k,v]of snapshot)data.set(k,v);throw e;}}};
  const ctx={storage},env={ROOMS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({mid:'online1',st:[200,1,0,0,1,0],score:[1,0],won:true,mvp:true,online:true,ranked:true,playlist:1,team:0,kind:'ranked',roster:[{uid:'a',team:0},{uid:'b',team:1}],elapsed:300})})}};
- const c=vm.createContext({MATCH_SECONDS,...Paints,...QuestDrops,badName,safeName,filterText,cleanEv,snowQuests,openChristmasDrop,claimAdvent,catalog,Ranked,economy,levelInfo,ApiError,reply,ADMIN_UID:'admin',crypto,URL,Response,Request,structuredClone,AbortSignal,console,Map,Set,Date:class extends Date{static now(){return now;}},DurableObject:class{constructor(ctx,env){this.ctx=ctx;this.env=env;}},firebaseDoc:async path=>clone(docs.get(path)||null)});
+ const c=vm.createContext({MATCH_SECONDS,shopNow,...Paints,...QuestDrops,badName,safeName,filterText,cleanEv,snowQuests,openChristmasDrop,claimAdvent,catalog,Ranked,economy,levelInfo,ApiError,reply,ADMIN_UID:'admin',crypto,URL,Response,Request,structuredClone,AbortSignal,console,Map,Set,Date:class extends Date{static now(){return now;}},DurableObject:class{constructor(ctx,env){this.ctx=ctx;this.env=env;}},firebaseDoc:async path=>clone(docs.get(path)||null)});
  vm.runInContext(source+'\nglobalThis.Progress=Progress;globalThis.cleanProfile=cleanProfile;',c);const ledger=new c.Progress(ctx,env);
  return {data,docs,env,ledger,advance:ms=>now+=ms,clean:c.cleanProfile,async call(action,b={},uid='a'){const response=await ledger.fetch(new Request('https://progress/action',{method:'POST',body:JSON.stringify({body:{action,...b},user:{uid,username:uid},token:'test'})}));return {status:response.status,...await response.json()};}};
 }
@@ -155,7 +156,6 @@ test('painted cars are their own bodies; old painted cars move over; any body co
  assert(a.profile.own.body.includes(tw));assert.equal(a.profile.body,tw);assert.equal(a.profile.paint,-1);assert.equal(a.profile.pp,undefined);
  let v=await f.call('save',{profile:{body:tw,paint:0x123456}});assert.equal(v.profile.body,tw);assert.equal(v.profile.paint,0x123456);   // any colour again
  v=await f.call('save',{profile:{body:tw+1}});assert.equal(v.profile.body,tw);                                                     // a painted car you don't own
- assert.equal((await f.call('shop')).status,400);                                                                                  // no shop
 });
 test('drops: about one in four opens as a painted car and never repeats one you own',async()=>{
  const f=await fixture({drops:Array(60).fill(3),dlv:1});let r=await f.call('load');let painted=0;
@@ -213,4 +213,22 @@ test('crossover gift pays once per account: XP, pass XP and three rare drops',as
  assert.equal(r.profile.xp-a.profile.xp>=10000,true);assert.deepEqual(r.drops,[4,5,6]);for(const x of [4,5,6])assert(r.profile.drops.includes(x));
  const again=await f.call('crossover',{id:'xo-2',from:'l1s'});assert.equal(again.claimed,false);assert.equal(again.profile.xp,r.profile.xp);
  const other=await f.call('crossover',{id:'xo-3',from:'redline'},'b');assert.equal(other.claimed,true);
+});
+test('shop: new accounts get 500 coins, matches pay coins, items are bought once from the current rotation only',async()=>{
+ const f=await fixture({dlv:1});const l=await f.call('load');assert.equal(l.profile.coins,500);
+ const sh=await f.call('shop');assert.equal(sh.items.length,8);assert.equal(sh.items.filter(x=>x.feat).length,2);assert(sh.ends>sh.now);
+ const cheap=sh.items.slice().sort((a,b)=>a.price-b.price)[0];
+ const it=catalog[cheap.kind][cheap.i];assert(it.shop);
+ const bad=await f.call('save',{profile:{[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]]:cheap.i}});assert.notEqual(bad.profile[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]],cheap.i);
+ const notNow=catalog.decal.findIndex((x,i)=>x.shop&&!sh.items.some(y=>y.kind==='decal'&&y.i===i));
+ assert.equal((await f.call('shop-buy',{id:'b0',kind:'decal',i:notNow})).status,409);
+ const b=await f.call('shop-buy',{id:'b1',kind:cheap.kind,i:cheap.i});assert.equal(b.profile.coins,500-cheap.price);assert(b.profile.own[cheap.kind].includes(cheap.i));
+ assert.equal((await f.call('shop-buy',{id:'b2',kind:cheap.kind,i:cheap.i})).status,409);
+ const bm=sh.items.find(x=>catalog[x.kind][x.i].rar===6);assert(bm&&bm.price===3000);
+ assert.equal((await f.call('shop-buy',{id:'b3',kind:bm.kind,i:bm.i})).status,409);
+});
+test('shop catalog: over 1,000 items, every Black Market item is animated and a rotation shows 8',()=>{
+ assert(shopCatalog.total()>=1000);
+ for(const [k,l] of Object.entries(shopCatalog.items))for(const it of l)if(it.rar===6)assert(k==='decal'?it.sd.anim:it.anim,it.name);
+ for(let s=0;s<200;s++){const r=shopCatalog.rotation(s);assert.equal(r.length,8);assert.equal(new Set(r.map(x=>x.kind+x.gi)).size,8);assert.equal(shopCatalog.items[r[0].kind][r[0].gi].rar,6);}
 });
