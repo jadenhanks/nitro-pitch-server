@@ -400,9 +400,10 @@
     const g = GAMES[peek.from] || GAMES.blastzone;
     await new Promise(done => jgPop((box, close) => {
       const ic = h("div", "jg-ic", g.short); ic.style.background = g.color;
-      const msg = h("p", "", ""); msg.append("You came from ", Object.assign(h("b", "", peek.fromName), { style: "color:" + g.color }), ". Play Nitro Pitch with the same account – no new password needed.");
+      const msg = h("p", "", ""); msg.append("You came from ", Object.assign(h("b", "", peek.fromName), { style: "color:" + g.color }), ". ", h("b", "", "Already play Nitro Pitch?"), " Log in with your Nitro Pitch username and password to keep your level and items. New to Nitro Pitch? Use your " + peek.fromName + " account instead.");
+      const mine = button("I have a Nitro Pitch account: log in", "pri", () => { close(); done(); try { setAcctMsg(""); showScreen("account"); } catch {} });
       const err = h("small", "", "");
-      const yes = button("Log in with your " + peek.fromName + " account", "pri", async () => {
+      const yes = button("I'm new: use my " + peek.fromName + " account", "", async () => {
         yes.disabled = true; err.textContent = "Logging in…";
         try {
           const r = await post("/hub/link/redeem", { code, to: "nitro" }), d = await r.json();
@@ -414,7 +415,7 @@
           close(); done();
         } catch (e) { yes.disabled = false; err.textContent = (e && e.message) || "Could not log in. Try the Account screen."; }
       });
-      box.append(ic, h("h3", "", "Jaden's Games"), msg, h("small", "", "Log in as " + peek.name), yes, err, button("No thanks", "", () => { close(); done(); }));
+      box.append(ic, h("h3", "", "Jaden's Games"), msg, mine, yes, h("small", "", "The " + peek.fromName + " option logs in as " + peek.name + ", a separate account from your Nitro Pitch one."), err, button("No thanks", "", () => { close(); done(); }));
     }));
   }
   let xoBusy = false;
