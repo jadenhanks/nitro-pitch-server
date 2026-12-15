@@ -14,6 +14,9 @@
   const ORDER = ["blastzone", "redline", "nitro", "l1s"];
   const css = document.createElement("style");
   css.textContent = `
+.hub-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.hub-tun{font-style:normal;margin-left:4px;padding:0 4px;border-radius:4px;background:#f43f5e;color:#fff;font-size:10px}
+#lchat .ph{flex-wrap:wrap}#lchat .lc-tabs{flex-wrap:wrap;row-gap:3px;flex:1;min-width:0}#lchat .lc-tab{font-size:11px;padding:2px 5px}
 .hub-g{display:inline-block;padding:0 5px;margin-right:5px;border-radius:4px;color:#0b1020;font:900 10px/16px var(--ui,sans-serif);vertical-align:1px}
 .lk-list a .hub-ic{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:8px;color:#0b1020;font:900 12px/1 var(--ui,sans-serif)}
 .lk-h{margin:12px 0 0;font-size:12px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#9fb0d4}
@@ -95,29 +98,47 @@
   setInterval(() => { if (!document.hidden && !$("onlinePop").hidden) loadOthers(); }, 5000);
   setTimeout(loadOthers, 2500);
 
-  // ---- one chat for all games: the other games' messages show in the lobby chat with a game tag
-  let chatV = -1, chatBusy = false;
+  // ---- chat categories: All games, Blast Zone, REDLINE, Nitro Pitch (this lobby chat), Last1Standing, Clan.
+  // Every category can be opened (and written to) from any of the games. The Nitro Pitch tab is the lobby chat, plus
+  // what players in the other games write into it; the other tabs come from the Blast Zone server.
+  const CATS = ["all", "blastzone", "redline", "l1s"];
+  const CAT_LABEL = { all: "All games", blastzone: "Blast Zone", redline: "REDLINE", nitro: "Nitro Pitch", l1s: "Last1Standing" };
+  const hubStore = { all: [], blastzone: [], redline: [], l1s: [] }, hubUnread = { all: 0, blastzone: 0, redline: 0, l1s: 0 };
+  let since = 0, chatBusy = false, chatLoaded = false;
+  const hubSeen = new Set();
+  const isHubTab = () => String(lchat.tab || "").startsWith("hub:");
+  const nameOf = m => cleanName(String(m.name || "Player")).slice(0, 20) || "Player";
   async function pullChat() {
     if (chatBusy || document.hidden) return;
     chatBusy = true;
     try {
-      const r = await fetch(HUB + "/hub/chat?v=" + chatV, { signal: AbortSignal.timeout(8000), cache: "no-store" });
+      const r = await fetch(HUB + "/hub/chat?since=" + since, { signal: AbortSignal.timeout(8000), cache: "no-store" });
       if (!r.ok) return;
       const d = await r.json();
-      if (d.same || !Array.isArray(d.msgs)) return;
-      chatV = d.v;
-      let added = 0;
+      if (!Array.isArray(d.msgs)) return;
+      let added = 0, hubAdded = false;
       for (const m of d.msgs) {
-        if (!m || m.game === "nitro" || typeof m.id !== "string" || typeof m.text !== "string" || !GAMES[m.game]) continue;
-        const k = "hub:" + m.id.slice(0, 24);
-        if (lchat.keys.has(k)) continue;
-        lchat.keys.add(k);
+        if (!m || typeof m.id !== "string" || typeof m.text !== "string" || !GAMES[m.game] || hubSeen.has(m.id)) continue;
+        hubSeen.add(m.id);
         const tx = lchatText(m.text); if (!tx) continue;
-        const at = Math.min(+m.t || Date.now(), Date.now());
-        lchatAdd({ k, ui: "", ct: "", cc: "", nm: cleanName(String(m.name || "Player")).slice(0, 20) || "Player", lv: clamp(m.lvl | 0, 1, 9999), rb: -1, tx, ts: at, at, me: false, hub: m.game });
-        added++;
+        const at = Math.min(+m.t || Date.now(), Date.now()), k = "hub:" + m.id.slice(0, 24);
+        if (m.cat === "nitro") {
+          if (m.game === "nitro" || lchat.keys.has(k)) continue;          // Nitro Pitch players' own messages arrive through the lobby
+          lchat.keys.add(k);
+          lchatAdd({ k, ui: "", ct: "", cc: "", nm: nameOf(m), lv: clamp(m.lvl | 0, 1, 9999), rb: -1, tx, ts: at, at, me: false, hub: m.game });
+          added++;
+        } else if (hubStore[m.cat]) {
+          const list = hubStore[m.cat];
+          list.push({ k, ui: "", ct: "", cc: "", nm: nameOf(m), lv: clamp(m.lvl | 0, 1, 9999), rb: -1, tx, ts: at, at, me: false, hub: m.game });
+          if (list.length > 80) list.shift();
+          if (chatLoaded && lchat.tab !== "hub:" + m.cat) hubUnread[m.cat]++;
+          hubAdded = true;
+        }
       }
-      if (added) { if (!lchat.atBottom) lchat.unread += added; lchat.key = ""; lchatRender(); }
+      if (typeof d.t === "number") since = d.t;
+      chatLoaded = true;
+      if (added && !lchat.atBottom) lchat.unread += added;
+      if (added || hubAdded) { lchat.key = ""; lchatRender(); }
     } catch {} finally { chatBusy = false; }
   }
   setInterval(() => { if (screen === "home" && mode === "menu") pullChat(); }, 3500);
@@ -136,23 +157,89 @@
     }
     return el;
   };
-  // your lobby chat messages also go to the other games
+  // the tabs: All games · Blast Zone · REDLINE · Nitro Pitch (lobby) · Last1Standing · Clan
+  const tabsBox = document.querySelector("#lchat .lc-tabs");
+  const pickTab = b => {
+    lchat.tab = b.dataset.lt;
+    if (isHubTab()) hubUnread[lchat.tab.slice(4)] = 0;
+    document.querySelectorAll(".lc-tab").forEach(x => x.classList.toggle("on", x === b));
+    lchat.key = ""; lchat.atBottom = true; lchatRender();
+  };
+  if (tabsBox) {
+    const mk = (lt, label, color) => {
+      const b = h("button", "lc-tab hub-tab"); b.type = "button"; b.dataset.lt = lt;
+      if (color) { const d = h("i", "hub-dot"); d.style.background = color; b.append(d); }
+      b.append(label); b.onclick = () => pickTab(b); return b;
+    };
+    const lobbyTab = tabsBox.querySelector('[data-lt="lobby"]'), clanTab = tabsBox.querySelector('[data-lt="clan"]');
+    if (lobbyTab) { lobbyTab.textContent = ""; const d = h("i", "hub-dot"); d.style.background = GAMES.nitro.color; lobbyTab.append(d, "Nitro Pitch"); lobbyTab.title = "Nitro Pitch chat (lobby)"; }
+    tabsBox.insertBefore(mk("hub:all", "All games"), lobbyTab);
+    tabsBox.insertBefore(mk("hub:blastzone", "Blast Zone", GAMES.blastzone.color), lobbyTab);
+    tabsBox.insertBefore(mk("hub:redline", "REDLINE", GAMES.redline.color), lobbyTab);
+    tabsBox.insertBefore(mk("hub:l1s", "Last1Standing", GAMES.l1s.color), clanTab);
+  }
+  const tabBadges = () => {
+    for (const c of CATS) {
+      const b = tabsBox && tabsBox.querySelector('[data-lt="hub:' + c + '"]'); if (!b) continue;
+      let n = b.querySelector(".hub-tun"); const v = hubUnread[c];
+      if (!v) { if (n) n.remove(); continue; }
+      if (!n) { n = h("em", "hub-tun"); b.append(n); }
+      n.textContent = v > 99 ? "99+" : String(v);
+    }
+  };
+  // a category tab shows that category's messages (drawn by the lobby chat's own code)
+  const _lchatRender = lchatRender;
+  lchatRender = function () {
+    let r;
+    if (isHubTab()) {
+      const cat = lchat.tab.slice(4), saveMsgs = lchat.msgs, saveTab = lchat.tab;
+      hubUnread[cat] = 0;
+      lchat.msgs = hubStore[cat] || []; lchat.tab = "lobby";
+      try { r = _lchatRender.apply(this, arguments); } finally { lchat.msgs = saveMsgs; lchat.tab = saveTab; }
+      lchat.key = "hub|" + saveTab + "|" + (hubStore[cat] || []).length;
+      const i = $("lchatIn");
+      if (i && !i.disabled) i.placeholder = cat === "all" ? "Message all 4 games" : "Message " + CAT_LABEL[cat] + " chat";
+      if (i && i.disabled && lchatCanSend() && !(muteLeft(myUid()) > 0)) { i.disabled = false; $("lchatSend").disabled = false; i.placeholder = cat === "all" ? "Message all 4 games" : "Message " + CAT_LABEL[cat] + " chat"; }
+      { const off = $("lchatList").querySelector(".lc-empty.off"); if (off && (hubStore[cat] || []).length) off.remove(); }
+      const e = $("lchatList").querySelector(".lc-empty");
+      if (e && hubStore[cat] && !hubStore[cat].length) { e.classList.remove("off"); e.replaceChildren(h("b", "", CAT_LABEL[cat]), h("span", "", chatLoaded ? "No messages yet. Say hi!" : "Loading chat…")); }
+    } else {
+      r = _lchatRender.apply(this, arguments);
+      const i = $("lchatIn"); if (i && i.placeholder === "Message everyone online") i.placeholder = "Message Nitro Pitch chat";
+    }
+    tabBadges();
+    return r;
+  };
+  // sending: a category tab posts to the Blast Zone server; the Nitro Pitch tab goes to the lobby and the server
+  const sendHub = (text, cat) => token().then(t => {
+    if (!t) { lchatNote("Log in to chat with our other games.", true); return; }
+    return post("/hub/chat", { game: "nitro", token: t, text, cat, level: myLevel() }).then(res => {
+      if (res.ok) { pullChat(); return; }
+      return res.json().then(d => { if (d && d.error && res.status !== 401) lchatNote(d.error, true); }).catch(() => {});
+    });
+  }).catch(() => lchatNote("Couldn't reach the chat right now.", true));
   const form = $("lchatForm"), _send = form.onsubmit;
+  let hubSent = [];
   form.onsubmit = function (e) {
+    if (isHubTab()) {
+      e.preventDefault();
+      if (!lchatCanSend()) { showScreen("account"); return; }
+      { const mu = muteLeft(myUid()); if (mu > 0) { lchatNote("You're muted from chat for " + muteLeftText(mu) + ".", true); return; } }
+      const tx = lchatText($("lchatIn").value), now = Date.now();
+      if (!tx) { $("lchatIn").value = ""; return; }
+      hubSent = hubSent.filter(t => now - t < 10000);
+      if (hubSent.length >= 5 || (hubSent.length && now - hubSent[hubSent.length - 1] < 1300)) { lchatNote("Slow down a little!", true); return; }
+      hubSent.push(now);
+      $("lchatIn").value = ""; lchatNote(""); lchat.atBottom = true;
+      sendHub(tx, lchat.tab.slice(4));
+      return;
+    }
     const tab = lchat.tab || "lobby", before = lchat.mine.length ? lchat.mine[lchat.mine.length - 1][0] : null;
     const r = _send.call(this, e);
     const last = lchat.mine[lchat.mine.length - 1];
-    if (tab === "lobby" && last && last[0] !== before) {
-      token().then(t => t && post("/hub/chat", { game: "nitro", token: t, text: last[2], level: myLevel() })).then(res => {
-        if (res && !res.ok) res.json().then(d => { if (res.status === 403 && d && d.error) lchatNote(d.error, true); }).catch(() => {});
-      }).catch(() => {});
-    }
+    if (tab === "lobby" && last && last[0] !== before) sendHub(last[2], "nitro");
     return r;
   };
-  const ph = () => { const i = $("lchatIn"); if (i && i.placeholder === "Message everyone online") i.placeholder = "Message everyone in all our games"; };
-  const _lchatRender = lchatRender;
-  lchatRender = function () { const r = _lchatRender.apply(this, arguments); ph(); return r; };
-
 
   // ---- chat dock (like Blast Zone's): a Chat button bottom-right on the main menu; it opens a small chat panel
   {
