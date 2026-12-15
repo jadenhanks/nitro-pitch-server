@@ -235,3 +235,13 @@ test('shop catalog: over 1,000 items, every Black Market item is animated, each 
   const all=[...r.feat,...Object.values(r.cats).flat()];assert.equal(new Set(all.map(x=>x.kind+x.gi)).size,all.length);
   for(const [c,n] of shopCatalog.CATS)if(c!=='car')assert.equal(r.cats[c].length,n,c);}
 });
+test('backup: every account is copied to a second store and a missing account is rebuilt from it, not at level 1',async()=>{
+ const main=await fixture({dlv:1}),bk=await fixture({dlv:1});
+ main.env.PROGRESS={idFromName:x=>x,get:()=>({fetch:r=>bk.ledger.fetch(r)})};
+ const first=await main.call('load');assert.equal(first.profile.level,1);
+ for(const [k,v] of main.data)if(k.startsWith('p:'))main.data.set(k,{...v,xp:30000,games:40,wins:25,coins:4321,bkAt:0});
+ const a=await main.call('load');assert.equal(a.profile.xp,30000);
+ assert.equal([...bk.data.keys()].filter(k=>k.startsWith('bk:')).length,1);
+ for(const k of [...main.data.keys()])if(k.startsWith('p:'))main.data.delete(k);   // the account goes missing
+ const b=await main.call('load');assert.equal(b.profile.xp,30000);assert.equal(b.profile.wins,25);assert.equal(b.profile.coins,4321);assert(b.profile.healedAt);
+});

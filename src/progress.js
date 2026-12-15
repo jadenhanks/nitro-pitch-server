@@ -84,14 +84,36 @@ export class Progress extends DurableObject{
   if(p&&migratePainted(p,catalog))await this.ctx.storage.put(key,p);
   // an admin-locked name always applies; an offensive saved name becomes a neutral Player1234
   if(p&&(p.nameLock&&p.name!==p.nameLock||!p.nameLock&&p.name&&badName(p.name))){p.name=p.nameLock||safeName(p.name);await this.ctx.storage.put(key,p);}
+  // a missing account comes back from the separate backup copy (see backup below) before anything else
+  if(!p){const bk=await this.backup('get',uid);if(bk&&typeof bk==='object'&&Number.isFinite(bk.xp)){p=bk;p.rev=(p.rev||0)+1;p.healedAt=Date.now();await this.ctx.storage.transaction(async tx=>{await tx.put(key,p);await tx.put('lb:'+uid,publicRow(p,uid));});}}
   if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.put(key,p);await this.ctx.storage.put('lb:'+uid,publicRow(p,uid));}
   if(!p.clanChecked||Date.now()-p.clanChecked>60000){const membership=await firebaseDoc('clanMembers/'+uid,token);p.clanId=membership?.clanId||'';p.clanRole=membership?.role||'';p.clanChecked=Date.now();await this.ctx.storage.put(key,p);}
   if(!Number.isInteger(p.coins)){p.coins=500;await this.ctx.storage.put(key,p);}   // everyone starts with 500 Nitro Coins
+  if(!(p.bkAt>Date.now()-300000)&&(p.xp>0||p.games>0)){p.bkAt=Date.now();if(await this.backup('put',uid,p))await this.ctx.storage.put(key,p);}
   return p;
+ }
+ // Backup: every account is also copied (at most every 5 minutes, while its owner plays) into a second, separate
+ // progress store (the same class under another name). If an account ever goes missing here, load() rebuilds it from
+ // that copy instead of starting again at level 1. Only this server can reach it (requests from players always go to
+ // /action). Returns the stored copy for 'get', true when a 'put' worked.
+ async backup(op,uid,p){
+  try{if(this.isBackup||!this.env?.PROGRESS)return null;
+   const stub=this.env.PROGRESS.get(this.env.PROGRESS.idFromName('accounts-backup-v1'));
+   const r=await stub.fetch(new Request('https://progress/bk-'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,p})}));
+   if(!r.ok)return null;const d=await r.json();return op==='get'?d.p||null:!!d.ok;}catch{return null;}
  }
  async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});}
  async run(req){
   const path=new URL(req.url).pathname;
+  if(path==='/bk-put'||path==='/bk-get'){
+   this.isBackup=true;const {uid,p}=await req.json();if(!ID.test(uid||''))return reply({error:'Invalid account'},400);
+   if(path==='/bk-get')return reply({p:await this.ctx.storage.get('bk:'+uid)||null});
+   if(!p||typeof p!=='object'||!Number.isFinite(p.xp))return reply({error:'Invalid copy'},400);
+   const old=await this.ctx.storage.get('bk:'+uid);
+   // never let an emptier copy replace a fuller one (a rebuilt level-1 account can't overwrite the real backup)
+   if(old&&(old.xp||0)>(p.xp||0)+50000&&(p.games||0)<(old.games||0))return reply({ok:false,kept:true});
+   await this.ctx.storage.put('bk:'+uid,{...p,bkAt:Date.now()});return reply({ok:true});
+  }
   if(path==='/forfeit'){
    const {uid,room,mid,playlist}=await req.json();if(!ID.test(uid||'')||!/^np-m-[a-z0-9-]{1,50}$/.test(room||'')||!midOK.test(mid||'')||![1,2,3].includes(playlist))throw new ApiError('Invalid departure');
    const p=await this.ctx.storage.get('p:'+uid),key='match:'+uid+':'+room+':'+mid;if(!p||await this.ctx.storage.get(key))return reply({ok:true});
