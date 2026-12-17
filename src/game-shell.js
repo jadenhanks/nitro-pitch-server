@@ -34,6 +34,91 @@ import margay from "./margay.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));`,
+    after: `// WebGL antialiasing is fixed at context creation. High still has its own multisampled bloom target.
+const chromeOS = /\\bCrOS\\b/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Chrome OS";
+const renderer = new THREE.WebGLRenderer({ antialias: !chromeOS, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, chromeOS ? 1 : 2));`
+  },
+  {
+    before: `function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);`,
+    after: `let displayReady = false;
+function resize() {
+  // The first resize runs before settings load. Later resizes also handle fullscreen and zoom.
+  const ratio = displayReady ? displayRatio() : renderer.getPixelRatio();
+  renderer.setDrawingBufferSize(innerWidth, innerHeight, ratio);`
+  },
+  {
+    before: `let dynPR = Math.min(devicePixelRatio, 1.5), perfLite = false;   // perfLite: Auto graphics turned the extra effects off (slow computer)
+function applyDisplaySettings() {
+  renderer.setPixelRatio(settings.quality === 3 ? Math.max(dynPR, Math.min(devicePixelRatio, 1)) : [Math.min(devicePixelRatio, 1), Math.min(devicePixelRatio, 1.5), Math.min(devicePixelRatio, 2)][settings.quality] || 1);
+  const lite = settings.quality === 0 || (settings.quality === 3 && perfLite);
+  beams.visible = !lite; crowd.mesh.visible = !lite;
+  resize();`,
+    after: `// Limit only the 3D buffer. HUD and controls stay at CSS resolution.
+let perfLite = chromeOS, autoScale = chromeOS ? 0.8 : 1.5;
+function pixelLimit(pixels) {
+  return Math.sqrt(pixels / Math.max(1, innerWidth * innerHeight));
+}
+function displayRatio() {
+  if (settings.quality === 0) return Math.min(devicePixelRatio, 0.75, pixelLimit(960 * 540));
+  if (settings.quality !== 3) return Math.min(devicePixelRatio, settings.quality === 2 ? 2 : 1.5);
+  const cap = perfLite ? Math.min(devicePixelRatio, 1, pixelLimit(1280 * 720)) : Math.min(devicePixelRatio, isTouch ? 1.5 : 2);
+  const floor = perfLite ? Math.min(cap, Math.max(0.5, pixelLimit(854 * 480))) : Math.min(cap, 1);
+  return Math.max(floor, Math.min(cap, autoScale));
+}
+function applyDisplaySettings() {
+  const lite = settings.quality === 0 || (settings.quality === 3 && perfLite);
+  beams.visible = !lite; crowd.mesh.visible = !lite;
+  displayReady = true;
+  if (renderer.getPixelRatio() !== displayRatio()) resize();`
+  },
+  {
+    before: `// Auto graphics: on a high-DPI screen, step the render resolution down towards 1x when frames run slow and back up when
+// there is headroom. It never goes below one render pixel per CSS pixel (that is what made the picture blurry).
+let perfAcc = 0, perfN = 0, perfGood = 0, perfBad = 0;
+const PR_FLOOR = Math.min(devicePixelRatio, 1);
+function autoQuality(rawDt) {
+  if (settings.quality !== 3 || document.hidden) return;
+  perfAcc += rawDt; perfN++;
+  if (perfAcc < 1.5) return;
+  const fps = perfN / perfAcc; perfAcc = 0; perfN = 0;
+  const cap = Math.min(devicePixelRatio, 2);
+  if (fps < 40 && dynPR <= PR_FLOOR && !perfLite && mode !== "menu") { if (++perfBad >= 3) { perfLite = true; applyDisplaySettings(); toast("Performance mode on: extra effects turned off to keep the game smooth"); } }
+  else perfBad = 0;
+  if (fps < 50 && dynPR > PR_FLOOR) { dynPR = Math.max(PR_FLOOR, dynPR - 0.25); perfGood = 0; applyDisplaySettings(); }
+  else if (fps > 58) { if (++perfGood >= 3 && dynPR < cap) { dynPR = Math.min(cap, dynPR + 0.25); perfGood = 0; applyDisplaySettings(); } }
+  else perfGood = 0;
+}`,
+    after: `// Auto graphics: shed costly effects first. Require sustained headroom before growing the buffer.
+let perfAcc = 0, perfN = 0, perfGood = 0, perfBad = 0;
+function autoQuality(rawDt) {
+  if (settings.quality !== 3 || document.hidden) {
+    perfAcc = perfN = perfGood = perfBad = 0;
+    return;
+  }
+  perfAcc += rawDt; perfN++;
+  if (perfAcc < 1) return;
+  const fps = perfN / perfAcc;
+  perfAcc = perfN = 0;
+  perfBad = fps < 50 ? perfBad + 1 : 0;
+  perfGood = fps > 58 ? perfGood + 1 : 0;
+  const current = displayRatio();
+  if (!perfLite && perfBad >= 2) {
+    perfLite = true;
+    autoScale = Math.min(current, 1);
+    applyDisplaySettings();
+  } else if (fps < 50 || perfGood >= 6) {
+    autoScale = current + (fps < 50 ? -0.125 : 0.125);
+    perfGood = 0;
+    autoScale = displayRatio();
+    if (current !== autoScale) resize();
+  }
+}`
+  },
+  {
     "before": "const _gz = new V3();\nfunction arenaSDF(p, out, pad = 0) {",
     "after": "const _gz = new V3(), _wk = new V3(), WALL_K = 400 * UU;\nfunction arenaSDF(p, out, pad = 0) {"
   },
@@ -115,7 +200,7 @@ const patches = [
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112022;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026112023;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -187,7 +272,7 @@ const patches = [
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.83\",\n  \"title\": \"Update 5.83: Back to your own account\",\n  \"notes\": [\n    \"Level 1 all of a sudden? You're probably logged into a new account made from your Blast Zone account. Your real progress is safe: go to Settings > Account, log out, and log in with your Nitro Pitch username and password.\",\n    \"Coming from Blast Zone now asks first if you already have a Nitro Pitch account, so you don't end up on a new one by mistake.\",\n    \"Your progress is backed up automatically on a second server while you play.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.84\",\n  \"title\": \"Update 5.84: Smoother play on Chromebooks\",\n  \"notes\": [\n    \"Auto now starts with lighter stadium graphics on Chromebooks, even in the lobby.\",\n    \"When the game slows down, Auto can lower the 3D resolution while keeping text and menus sharp. It brings the detail back up when frames stay smooth.\",\n    \"For a lighter picture at all times, choose Low in Settings > Graphics.\",\n    \"Refresh from the menu when prompted to load this update.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -400,10 +485,6 @@ const patches = [
   {
     "before": "<div class=\"tb\" id=\"tMenu\">II</div>",
     "after": "<button type=\"button\" class=\"tb\" id=\"tMenu\" aria-label=\"Pause menu\">II</button>"
-  },
-  {
-    "before": "  const cap = Math.min(devicePixelRatio, 2);",
-    "after": "  const cap = Math.min(devicePixelRatio, isTouch ? 1.5 : 2);"
   },
   {
     "before": "      li.append(n, nm, h(\"span\", \"v\", \"Lv \" + L.lv + \" \u00b7 \" + (c.xp | 0) + \" XP\"));",
