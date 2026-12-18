@@ -1,6 +1,7 @@
 // ---- Ads (website only) ----
-// Google AdSense, loaded by /cookie-consent.js (window.NP_ADS = { client, slot }): a banner bar under the menus, a small
-// banner in a corner during a match (desktop), an ad between games after a match, and in the Item Shop the "watch an ad"
+// Google AdSense, always loaded by /cookie-consent.js (window.NP_ADS = { client, slot }): a banner bar under the menus, a small
+// banner in a corner during a match (desktop), full-screen ads between games and when opening the Item Shop (Google
+// limits them to about one per 45 s), and in the Item Shop the "watch an ad"
 // ladder (10,000 → 300,000 Nitro Coins, restarts every other day; the server pays it: ad-reward-start / ad-reward).
 (() => {
   const cfg = () => window.NP_ADS || {};
@@ -101,12 +102,16 @@
       step = live ? ad.step : 0; next = LADDER[step] ?? null; paint();
     }
     const ss = showScreen;
-    showScreen = function (s) { const r = ss.apply(this, arguments); if (s === "shop") readState(); return r; };
+    showScreen = function (s) {
+      const was = screen, r = ss.apply(this, arguments);
+      if (s === "shop") { readState(); if (was !== "shop" && !busy && typeof window.adBreak === "function") { try { window.adBreak({ type: "browse", name: "shop_open", beforeAd: () => muteGame(true), afterAd: () => muteGame(false), adBreakDone: () => muteGame(false) }); } catch {} } }
+      return r;
+    };
     btn.onclick = () => {
       const api = window.NPProgressAPI;
       if (!window.npAccounts || !window.npAccounts.user() || !api) { toast("Sign in to get free Nitro Coins"); return; }
       if (busy || next == null) return;
-      if (typeof window.adBreak !== "function") { toast("Ads are off. Allow advertising in Cookie settings to watch ads for coins."); return; }
+      if (typeof window.adBreak !== "function") { toast("Ads could not load. Turn off your ad blocker to watch ads for coins."); return; }
       busy = true; paint();
       let ticket = "", viewed = false;
       const finish = async () => {
