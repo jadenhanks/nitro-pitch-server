@@ -3,6 +3,7 @@
   const KEY = 'np-cookie-choice-v1';
   const TTL = 180 * 24 * 60 * 60 * 1000;
   const client = document.currentScript && document.currentScript.dataset.adClient;
+  const slot = (document.currentScript && document.currentScript.dataset.adSlot) || '';
   let choice = readChoice(), loaded = false;
 
   function readChoice() {
@@ -16,9 +17,16 @@
   function loadAds() {
     if (!client || loaded || !choice || !choice.advertising) return;
     loaded = true;
+    // Banners (window.NP_ADS.slot) and Google's H5 Games Ads (adBreak: rewarded ads in the Item Shop, ads between games).
+    window.NP_ADS = {client: client, slot: slot};
+    window.adsbygoogle = window.adsbygoogle || [];
+    window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
+    window.adConfig({preloadAdBreaks: 'on', sound: 'on'});
     const script = document.createElement('script');
     script.async = true;
     script.crossOrigin = 'anonymous';
+    script.dataset.adClient = client;
+    script.dataset.adFrequencyHint = '60s';
     script.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(client);
     script.dataset.npAdvertising = 'true';
     document.head.appendChild(script);

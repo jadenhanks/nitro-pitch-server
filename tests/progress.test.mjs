@@ -245,3 +245,20 @@ test('backup: every account is copied to a second store and a missing account is
  for(const k of [...main.data.keys()])if(k.startsWith('p:'))main.data.delete(k);   // the account goes missing
  const b=await main.call('load');assert.equal(b.profile.xp,30000);assert.equal(b.profile.wins,25);assert.equal(b.profile.coins,4321);assert(b.profile.healedAt);
 });
+test('rewarded-ad ladder pays 10k to 300k once each every other day and only after a real ad',async()=>{
+ const f=await fixture({dlv:1});const start=(await f.call('load')).profile.coins;
+ const s1=await f.call('ad-reward-start',{id:'ad-s1'});assert.equal(s1.status,200);assert.equal(s1.next,10000);assert.equal(s1.ticket,"ad-s1");
+ assert.equal((await f.call('ad-reward',{id:'ad-c0',ticket:'ad-s1'})).status,409);   // too fast: not a whole ad
+ f.advance(6000);assert.equal((await f.call('ad-reward',{id:'ad-c1',ticket:'bogus'})).status,409);
+ const c1=await f.call('ad-reward',{id:'ad-c1b',ticket:'ad-s1'});assert.equal(c1.status,200);assert.equal(c1.profile.coins,start+10000);
+ assert.equal((await f.call('ad-reward',{id:'ad-c1c',ticket:'ad-s1'})).status,409);  // a ticket pays once
+ let coins=c1.profile.coins;
+ for(const [n,pay] of [[2,50000],[3,100000],[4,200000],[5,300000]]){
+  await f.call('ad-reward-start',{id:'ad-s'+n});f.advance(6000);const c=await f.call('ad-reward',{id:'ad-c'+n,ticket:'ad-s'+n});
+  assert.equal(c.status,200);assert.equal(c.profile.coins,coins+pay);coins=c.profile.coins;
+ }
+ assert.equal((await f.call('ad-reward-start',{id:'ad-s5b'})).status,409);               // 5 per run
+ f.advance(86400000);assert.equal((await f.call('ad-reward-start',{id:'ad-s5c'})).status,409);  // not the next day
+ f.advance(86400000);const next=await f.call('ad-reward-start',{id:'ad-s6'});assert.equal(next.status,200);assert.equal(next.next,10000);
+ const saved=await f.call('save',{profile:{adDay:0,adStep:0,coins:1e9}});assert.equal(saved.profile.coins,coins);
+});

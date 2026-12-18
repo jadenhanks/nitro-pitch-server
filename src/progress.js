@@ -64,6 +64,8 @@ export function awardMatch(p,e,now=Date.now(),averages=[500,500],random=Math.ran
  return {coins:{total:coinsEarned,match:cMatch,quests:cQuest,levels:cLevel},snow,before,after:levelInfo(p.xp),xpGain:lines.reduce((s,l)=>s+l[1],0),lines,kind:e.kind,rank,mid:e.mid,pass:{from:passFrom,tiers,px},quests,drops,extraDrops,clanContribution:{xp:(e.won?100:0)+20*st[1],wins:e.won?1:0,goals:st[1],cvw:0,cvl:0}};
 }
 /** Crossover gift (see the 'crossover' action): XP, Rocket Pass XP and three drops (rarity 4, 5 and 6). */
+/** Item Shop rewarded-ad ladder (Nitro Coins per ad; starts over 2 UTC days after a run's first ad) and the shortest an ad can take. */
+export const AD_LADDER=[10000,50000,100000,200000,300000],AD_DAYS=2,AD_MIN_MS=5000;
 export const CROSSOVER={xp:10000,px:5000,drops:[4,5,6]};
 export async function progressFetch(req,env){
  const url=new URL(req.url);if(!url.pathname.startsWith('/api/progress'))return null;
@@ -321,6 +323,20 @@ export class Progress extends DurableObject{
    if(p.own[k].includes(i))throw new ApiError('You already own that',409);
    if((p.coins|0)<offer.price)throw new ApiError('Not enough Nitro Coins',409);
    p.coins=(p.coins|0)-offer.price;p.own[k].push(i);result={bought:{kind:k,i,name:it.name,price:offer.price}};
+  }else if(b.action==='ad-reward-start'||b.action==='ad-reward'){
+   // Item Shop "watch an ad" ladder: 10k, 50k, 100k, 200k, 300k Nitro Coins; it starts over 2 days after its first ad
+   // (adDay = the day that run started). The ad plays in the browser (Google H5 rewarded ad): a ticket is taken just
+   // before it starts and pays once, never faster than an ad.
+   const day=Math.floor(now/86400000),live=p.adDay>0&&day<p.adDay+AD_DAYS,step=live?(p.adStep|0):0,next=AD_LADDER[step];
+   if(next===undefined)throw new ApiError('You watched every reward ad. They come back every other day!',409);
+   if(b.action==='ad-reward-start'){p.adT={id:b.id,at:now};result={ticket:b.id,step,next};}
+   else{
+    if(!p.adT||p.adT.id!==b.ticket)throw new ApiError('That ad was not started here. Try again.',409);
+    if(now-p.adT.at<AD_MIN_MS)throw new ApiError('Watch the whole ad to get the coins.',409);
+    const fresh=now-p.adT.at<=600000;p.adT=null;
+    if(!fresh)throw new ApiError('That ad expired. Watch another one.',409);
+    p.adDay=step===0?day:p.adDay;p.adStep=step+1;p.coins=(p.coins|0)+next;result={coins:next,step:step+1,next:AD_LADDER[step+1]??null};
+   }
   }else if(b.action==='holiday-drop'){const got=openChristmasDrop(p,catalog,()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296,now);if(!got)throw new ApiError('You have no Christmas Drops to open',409);result={got};
   }else if(b.action==='advent'){const got=claimAdvent(p,catalog,now,b.day);if(!got)throw new ApiError('That door can\u2019t be opened',409);result=got;
   }else if(b.action==='crossover'){

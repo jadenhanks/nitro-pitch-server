@@ -15,6 +15,9 @@ export { DomainTransfer } from "./domain-migration.js";
 // (crazygames.com: the CrazyGames version of the game, which plays online through this server)
 const ORIGIN_OK = /^https:\/\/(www\.)?goalsrush\.site$|^https:\/\/([a-z0-9-]+\.)*bibleway\.workers\.dev$|^https:\/\/([a-z0-9-]+\.)*crazygames\.(com|io|dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+// AdSense display ad unit (numbers only, from AdSense → Ads → By ad unit) for the game's banners; empty = no banners.
+const AD_SLOT = "";
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -44,7 +47,7 @@ export default {
         })
         .on("head", {
           element(element) {
-            element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300"></script>', { html: true });
+            element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
           }
         }).transform(gameAsset);
       const response = new Response(transformed.body, transformed);
@@ -52,7 +55,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026121701");
+      response.headers.set("X-Nitropitch-Build", "2026121801");
       return response;
     }
     return env.ASSETS.fetch(req);
