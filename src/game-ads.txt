@@ -9,8 +9,10 @@
   const touchDev = matchMedia("(pointer:coarse)").matches;
   const css = document.createElement("style");
   css.textContent = `
-#npAdBar{position:fixed;left:0;right:0;bottom:0;z-index:21;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(4,8,18,.94);border-top:1px solid rgba(150,180,255,.18)}
-#npAdBar small,.npAdLbl{font:700 9px/12px var(--ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.35)}
+#npAdBar{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:21;padding:4px;border-radius:9px;background:rgba(6,11,24,.95);border:1px solid rgba(150,180,255,.2);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#npAdBar small{position:absolute;top:-8px;left:8px;padding:0 4px;border-radius:4px;background:#0b1428;font:700 8px/14px var(--ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+#npAdBar ins{display:block!important}
+.npAdLbl{font:700 9px/12px var(--ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.35)}
 #npAdGame{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:12px;z-index:14;display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
 #npAdCoins{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 16px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,200,61,.45);background:linear-gradient(110deg,rgba(80,52,0,.55),rgba(10,18,34,.85) 70%)}
 #npAdCoins .t{flex:1;min-width:190px}#npAdCoins .t b{display:block;font:400 22px/1.1 var(--display,sans-serif);color:#ffd451;text-transform:uppercase;letter-spacing:.04em}
@@ -28,7 +30,8 @@
     ins.className = "adsbygoogle"; ins.style.cssText = "display:inline-block;width:" + w + "px;height:" + hgt + "px";
     ins.dataset.adClient = c.client; ins.dataset.adSlot = c.slot; return ins;
   }
-  const stripSize = () => innerWidth >= 760 && innerHeight >= 560 ? [728, 90] : innerWidth >= 490 && innerHeight >= 420 ? [468, 60] : [320, 50];
+  // a small card: 468×60 on big screens, 320×50 on Chromebooks (about 1366×650 in the browser) and phones
+  const stripSize = () => innerWidth >= 520 && innerHeight >= 760 ? [468, 60] : [320, 50];
 
   // ---------- bottom bar under every menu screen (the menu ends above it) ----------
   let bar = null, barKey = "";
@@ -38,14 +41,14 @@
     const [w, hh] = stripSize(), key = w + "x" + hh;
     if (bar && barKey === key) return;
     if (bar) bar.remove();
-    bar = document.createElement("div"); bar.id = "npAdBar"; bar.style.height = (hh + 16) + "px";
-    bar.append(h("small", "", "Advertisement"), unit(w, hh)); document.body.append(bar); barKey = key; push();
-    if (menu) menu.style.bottom = (hh + 16) + "px";
+    bar = document.createElement("div"); bar.id = "npAdBar";
+    bar.append(h("small", "", "Ad"), unit(w, hh)); document.body.append(bar); barKey = key; push();
+    if (menu) menu.style.bottom = (hh + 16) + "px";   // the menu ends just above the card
   }
   // ---------- small banner in the bottom-left corner during a match (desktop; phones have controls there) ----------
   let gameAd = null;
   function syncGameAd(show) {
-    if (!show || touchDev || !cfg().slot || innerHeight < 600) { if (gameAd) { gameAd.remove(); gameAd = null; } return; }
+    if (!show || touchDev || !cfg().slot || innerHeight < 560) { if (gameAd) { gameAd.remove(); gameAd = null; } return; }
     if (gameAd) return;
     gameAd = document.createElement("div"); gameAd.id = "npAdGame";
     gameAd.append(h("span", "npAdLbl", "Advertisement"), unit(320, 50)); document.body.append(gameAd); push();
