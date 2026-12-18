@@ -16,7 +16,7 @@ export { DomainTransfer } from "./domain-migration.js";
 const ORIGIN_OK = /^https:\/\/(www\.)?goalsrush\.site$|^https:\/\/([a-z0-9-]+\.)*bibleway\.workers\.dev$|^https:\/\/([a-z0-9-]+\.)*crazygames\.(com|io|dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 // AdSense display ad unit (numbers only, from AdSense → Ads → By ad unit) for the game's banners; empty = no banners.
-const AD_SLOT = "";
+const AD_SLOT = "8604412465";
 
 export default {
   async fetch(req, env) {
@@ -55,7 +55,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026121801");
+      response.headers.set("X-Nitropitch-Build", "2026121802");
       return response;
     }
     return env.ASSETS.fetch(req);
