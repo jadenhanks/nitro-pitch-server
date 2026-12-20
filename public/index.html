@@ -2607,7 +2607,7 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     <div class="tiles off">
       <button class="tile c-slate" id="pExhib" type="button"><span class="tin"><i class="ic big" data-ic="bot"></i><i class="ic wm" data-ic="bot"></i><b>Exhibition</b><small>A match against bots. Half XP.</small></span></button>
       <button class="tile c-slate" id="freeBtn" type="button"><span class="tin"><i class="ic big" data-ic="car"></i><i class="ic wm" data-ic="car"></i><b>Free Play</b><small>Just you, the ball and unlimited boost.</small></span></button>
-      <button class="tile c-slate" id="pTrain" type="button"><span class="tin"><i class="ic big" data-ic="target"></i><i class="ic wm" data-ic="target"></i><b>Practice</b><small>Tutorial, training packs &amp; saved replays.</small><em class="tchip" id="pTrainN"></em></span></button>
+      <button class="tile c-slate" id="pTrain" type="button"><span class="tin"><i class="ic big" data-ic="target"></i><i class="ic wm" data-ic="target"></i><b>Practice</b><small>Free play, training packs &amp; replays.</small></span></button>
     </div>
   </section>
 
@@ -2616,7 +2616,6 @@ input[type=range]{width:100%;accent-color:var(--gold)}
     <div class="shead"><button class="back" type="button" data-back><span><i class="ic" data-ic="left"></i>Back<kbd>Esc</kbd></span></button><div class="stitle"><small>Play</small><h1>Practice</h1></div></div>
     <div class="psec"><span>Learn</span></div>
     <div class="tiles off">
-      <button class="tile c-blue" id="prTut" type="button"><span class="tin"><i class="ic big" data-ic="check"></i><i class="ic wm" data-ic="check"></i><b>Tutorial</b><small>The basics in two minutes: drive, jump, boost, flip and score.</small><em class="tchip" id="prTutN"></em></span></button>
       <button class="tile c-slate" id="prFree" type="button"><span class="tin"><i class="ic big" data-ic="car"></i><i class="ic wm" data-ic="car"></i><b>Free Play</b><small>Just you, the ball and unlimited boost.</small></span></button>
       <button class="tile c-purple" id="prReplays" type="button"><span class="tin"><i class="ic big" data-ic="rotate"></i><i class="ic wm" data-ic="rotate"></i><b>Saved Replays</b><small>Watch the goals you saved.</small><em class="tchip" id="prReplaysN"></em></span></button>
     </div>
@@ -13837,7 +13836,7 @@ function freePlayBall() {
   ball.v.subVectors(c.p, ball.p).setY(0).normalize().multiplyScalar(9); ball.v.y = 7;
   ball.pp.copy(ball.p); ball.off.set(0, 0, 0); ball.w.set(0, 0, 0);
 }
-// ---------- practice: training packs and the tutorial ----------
+// ---------- practice: training packs ----------
 // a shot: car [x, z] (it faces the ball, or +z with face: 0), ball [x, y, z] (y 0 = resting) and ball velocity [x, y, z].
 // You're blue, attacking the orange goal at +z; Goalie shots come at your own goal at -z.
 const PACKS = {
@@ -13866,9 +13865,8 @@ const PACKS = {
     { car: [0, 60], ball: [0, 30, 90], bv: [0, 3, 0] }
   ] }
 };
-let training = null;   // { id, pk, i, done: [shot indexes scored / saved], res: { ok, t } | null, t, touched, over } or a tutorial { tut, a, ... }
+let training = null;   // { id, pk, i, done: [shot indexes scored / saved], res: { ok, t } | null, t, touched, over }
 function trainBest() { try { const b = JSON.parse(localStorage.getItem("np-train") || "{}"); return b && typeof b === "object" ? b : {}; } catch { return {}; } }
-function tutDone() { try { return localStorage.getItem("np-tut") === "1"; } catch { return false; } }
 function startTraining(id) {
   if (loginGate() || !PACKS[id]) return;
   startOfflineMatch({ md: 1, bf: 0, df: 1, mut: [3, 1, 0, 0, exh.arena, 1, 0] }, 0);
@@ -13932,7 +13930,6 @@ function showTrainingResults(res) {
 }
 function trainKey(code) {
   const T = training;
-  if (T.tut != null) { if (code === "KeyR") setupTutStep(); return; }
   if (code === "KeyR") { if (T.over) { T.over = false; T.i = 0; T.done = []; } setupShot(); }
   else if (code === "KeyN") { if (T.over) return; T.i = (T.i + 1) % T.pk.shots.length; setupShot(); }
 }
@@ -13970,15 +13967,14 @@ function showTrainPath(T) {
 }
 function stepTraining(dt) {
   const T = training;
-  if (T.tut == null && !T.over && T.pk && (T.cd > 0 || (T.t < 1.5 && !T.touched && !T.res))) showTrainPath(T); else clearTrainPath();
-  if (T.tut == null && T.cd > 0) {
+  if (!T.over && T.pk && (T.cd > 0 || (T.t < 1.5 && !T.touched && !T.res))) showTrainPath(T); else clearTrainPath();
+  if (T.cd > 0) {
     T.cd -= dt; match.pt = Math.max(0, T.cd);
     const sh = T.pk.shots[T.i]; ball.p.set(sh.ball[0], Math.max(BR, sh.ball[1]), sh.ball[2]); ball.v.set(0, 0, 0); ball.w.set(0, 0, 0);
     if (T.cd <= 0) { match.ph = "play"; ball.v.set(T.bv[0], T.bv[1], T.bv[2]); }
     return;
   }
   if (match.ph !== "play") match.ph = "play";
-  if (T.tut != null) { stepTutorial(dt); return; }
   if (T.over) return;
   if (T.res) { T.res.t -= dt; if (T.res.t <= 0) { if (T.res.ok) nextShot(); else setupShot(); } return; }
   T.t += dt;
@@ -13998,59 +13994,10 @@ function renderTrainHud() {
   el.hidden = false;
   el.classList.toggle("ok", !!(T.res && T.res.ok) || !!T.over);
   el.classList.toggle("bad", !!(T.res && !T.res.ok));
-  if (T.tut != null) {
-    const st = TUT[T.tut];
-    setTxt("thTitle", "TUTORIAL · " + (T.tut + 1) + "/" + TUT.length + " · " + st.t.toUpperCase());
-    setTxt("thText", st.d());
-    setTxt("thKeys", T.tut === TUT.length - 1 ? "Esc for the menu" : "R to reset this step · Esc for the menu");
-    return;
-  }
   const n = T.pk.shots.length;
   setTxt("thTitle", T.pk.name.toUpperCase() + " · SHOT " + (T.i + 1) + "/" + n + " · " + T.done.length + " DONE");
   setTxt("thText", T.over ? "Pack complete: " + T.done.length + "/" + n + " shots" + (T.done.length === n ? ". Perfect!" : ". Press R to go again.") : T.res ? (T.res.ok ? (T.pk.attack ? "Goal! Next shot…" : "Saved! Next shot…") : "Missed. Resetting the shot…") : T.pk.tip);
   setTxt("thKeys", T.over ? "R restart · Esc for the menu" : "R retry · N next shot · Esc for the menu");
-}
-// the tutorial: each step's check runs every frame; a step can place the car and ball first
-const TUT = [
-  { t: "Drive", d: () => "Hold " + keyLabel("fwd") + " to drive forward (" + keyLabel("back") + " reverses).", ok: (T, c, dt) => (T.a += c.ground && c.v.length() > 10 ? dt : 0) > 1 },
-  { t: "Steer", d: () => "Hold " + keyLabel("left") + " or " + keyLabel("right") + " while driving to turn. Drive round in a full circle.", ok: (T, c) => T.a > Math.PI * 1.7 },
-  { t: "Jump", d: () => "Press " + keyLabel("jump") + " to jump.", ok: (T, c) => !c.ground && c.jumped },
-  { t: "Boost", d: () => "Hold " + keyLabel("boost") + " to boost. It's unlimited here.", ok: (T, c, dt) => (T.a += c.boosting ? dt : 0) > 1 },
-  { t: "Flip", d: () => "Jump, then press " + keyLabel("jump") + " again while holding " + keyLabel("fwd") + " to flip forward. Flips are fast and hit the ball hard.", ok: (T, c) => c.dodged },
-  { t: "Ball cam", d: () => "Press " + keyLabel("cam") + " to turn ball cam on or off: it keeps the ball on screen. Now drive into the ball!", setup: () => { resetCar(me.car, 0, 0, 0); resetBallAt(0, BR, 30); }, ok: () => lastTouch.key === myKey() },
-  { t: "Score", d: () => "Push the ball into the orange goal in front of you.", setup: () => { resetCar(me.car, 0, 30, 0); resetBallAt(0, BR, 55); }, ok: () => Math.abs(ball.p.z) > L + 4.25 * UU + BR && ball.p.z > 0 },
-  { t: "Done", d: () => "That's the basics! Try the Striker, Goalie and Aerial training packs in Practice, or jump into Casual.", ok: () => false }
-];
-function startTutorial() {
-  if (loginGate()) return;
-  startOfflineMatch({ md: 1, bf: 0, df: 1, mut: [3, 1, 0, 0, exh.arena, 1, 0] }, 0);
-  training = { tut: 0, a: 0, yaw: null, wait: 0 };
-  match.ph = "play"; match.pt = 0; me.kick = match.k;
-  resetCar(me.car, 0, -60, 0); resetBallAt(0, BR, 40);
-  setupTutStep(); hideMenu();
-}
-function setupTutStep() {
-  const T = training, st = TUT[T.tut];
-  T.a = 0; T.yaw = null; T.wait = 0;
-  lastTouch = { name: "", team: -1, key: "" };
-  if (st.setup) st.setup();
-  else if (Math.abs(ball.p.z) > L) resetBallAt(0, BR, 40);
-  renderTrainHud();
-}
-function stepTutorial(dt) {
-  const T = training, c = me.car, st = TUT[T.tut];
-  if (T.wait > 0) { T.wait -= dt; if (T.wait <= 0) { T.tut++; setupTutStep(); } return; }
-  // steering: add up how far the car has turned while driving
-  if (st.t === "Steer" && c.ground && c.v.length() > 3) {
-    const f = _t.set(0, 0, 1).applyQuaternion(c.q), y = Math.atan2(f.x, f.z);
-    if (T.yaw != null) { let d = y - T.yaw; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; T.a += Math.abs(d); }
-    T.yaw = y;
-  }
-  if (st.ok(T, c, dt)) {
-    popup(T.tut === TUT.length - 2 ? "TUTORIAL COMPLETE!" : "NICE!"); sfx.levelUp();
-    if (T.tut === TUT.length - 2) { try { localStorage.setItem("np-tut", "1"); } catch {} setTimeout(() => { if (training === T) { leaveToMenu(true); showScreen("practice"); toast("Tutorial complete! Try a training pack next."); } }, 4500); }
-    T.wait = 1.1;
-  }
 }
 // ---------- saved replays (this browser; the oldest of RP_MAX is replaced) ----------
 const RP_KEY = "np-replays", RP_MAX = 10;
@@ -15429,7 +15376,7 @@ function matchTitle() {
   const md = match.md + "v" + match.md, P = PLAYLISTS[match.pl];
   switch (matchKind()) {
     case "free": return "Free play";
-    case "training": return training.tut != null ? "Tutorial" : "Training · " + training.pk.name;
+    case "training": return "Training · " + training.pk.name;
     case "viewer": return "Saved replay";
     case "ranked": return "Competitive " + (P ? P.name : md);
     case "extra": return (EXTRA_MODES[match.x] || EXTRA_MODES[0]).name;
@@ -16762,7 +16709,6 @@ $("partyInvDecline").onclick = () => partyDecline($("partyInv").dataset.peer);
 const searchingTotal = r => { let n = 0; if (roomApi) for (const p of roomApi.peers()) { const q = (p.presence || {}).q; if (q && typeof q === "object" && q.r === r) n += clamp(q.n | 0, 1, 3); } return n; };
 function renderPlay() {
   const on = !!roomApi && onlineOk, lead = isPartyLeader();
-  setTxt("pTrainN", tutDone() ? "" : "New? Start here");
   for (const id of ["pCasual", "pRanked", "pExtra", "pPrivate"]) { $(id).disabled = !on || !lead; $(id).title = !on ? "Online play isn't available in this view" : !lead ? "Waiting for party leader" : ""; }
   setTxt("playNote", !on ? "Not available in this view" : !lead ? "Waiting for party leader" : "");
   [["pCasualN", 0], ["pRankedN", 1], ["pExtraN", 2]].forEach(([id, r]) => { const n = searchingTotal(r); setTxt(id, on && n ? n + " searching" : ""); });
@@ -16775,7 +16721,6 @@ $("pExhib").onclick = () => showScreen("exhibition");
 $("freeBtn").onclick = () => { if (search) cancelSearch(true); startFreePlay(); };
 $("pTrain").onclick = () => openTraining();
 function openTraining() { if (search) cancelSearch(true); showScreen("practice"); }
-$("prTut").onclick = () => startTutorial();
 $("prFree").onclick = () => { if (search) cancelSearch(true); startFreePlay(); };
 $("prReplays").onclick = () => showScreen("replays");
 $("prStriker").onclick = () => startTraining("striker");
@@ -16785,7 +16730,6 @@ $("postSaveRp").onclick = () => { saveReplay(); $("postSaveRp").hidden = true; }
 function renderPractice() {
   const best = trainBest();
   for (const id of ["striker", "goalie", "aerial"]) setTxt("pr" + id[0].toUpperCase() + id.slice(1) + "N", best[id] != null ? "Best " + best[id] + "/" + PACKS[id].shots.length : "");
-  setTxt("prTutN", tutDone() ? "Done" : "Start here");
   const n = rpIndex().length; setTxt("prReplaysN", n ? n + " saved" : "");
 }
 function renderReplays() {

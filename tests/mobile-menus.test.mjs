@@ -6,7 +6,7 @@ import {html,read} from './served-game.mjs';
 const input=await read('src/touch-input.txt'),menus=await read('src/mobile-menus.txt'),phone=await read('src/phone-controls.txt');
 function fixture(){
  const dom=new JSDOM(html),w=dom.window,d=w.document,$=id=>d.getElementById(id),actions=[];
- const c={document:d,window:w,$,innerWidth:390,innerHeight:844,touch:{},paused:false,ballCam:true,isTouch:true,screen:'home',training:null,freePlay:false,mode:'online',CHATS:['Nice shot!','Thanks!'],quickChat:i=>actions.push('chat:'+i),boardToggle:true,boardHeld:true,TUT:Array.from({length:8},()=>({d:()=> 'Keyboard directions'})),inMatchView:()=>true,addEventListener:w.addEventListener.bind(w),paintIcons(){},setTxt:(id,text)=>$(id).textContent=text,toggleBallCam(){c.ballCam=!c.ballCam},togglePause(){c.paused=!c.paused},updateHud(){},updatePauseButtons(){},renderTrainHud(){},goBack(){actions.push('back')},showScreen(s){c.screen=s;actions.push(s)},trainKey:k=>actions.push(k),freePlayBall:()=>actions.push('ball')};
+ const c={document:d,window:w,$,innerWidth:390,innerHeight:844,touch:{},paused:false,ballCam:true,isTouch:true,screen:'home',training:null,freePlay:false,mode:'online',CHATS:['Nice shot!','Thanks!'],quickChat:i=>actions.push('chat:'+i),boardToggle:true,boardHeld:true,inMatchView:()=>true,addEventListener:w.addEventListener.bind(w),paintIcons(){},setTxt:(id,text)=>$(id).textContent=text,toggleBallCam(){c.ballCam=!c.ballCam},togglePause(){c.paused=!c.paused},updateHud(){},updatePauseButtons(){},renderTrainHud(){},goBack(){actions.push('back')},showScreen(s){c.screen=s;actions.push(s)},trainKey:k=>actions.push(k),freePlayBall:()=>actions.push('ball')};
  vm.createContext(c);vm.runInContext(input+'\n'+phone+'\n'+menus+'\nglobalThis.api=NPMobileMenus;globalThis.input=NPTouch;',c);
  $('touch').hidden=false;
  $('stick').getBoundingClientRect=()=>({left:16,top:200,width:112,height:112});
@@ -35,12 +35,12 @@ test('phone social drawer and quick actions close through Back and do not remain
  f.$('npSocialNav').focus();f.$('npSocialNav').click();assert.equal(f.$('party').getAttribute('role'),'dialog');assert.equal(f.$('npSocialNav').getAttribute('aria-expanded'),'true');f.c.goBack();assert(!f.$('party').hasAttribute('role'));assert.equal(f.d.activeElement,f.$('npSocialNav'));
  f.$('npSocialNav').click();f.c.showScreen('garage');assert(!f.$('menu').classList.contains('np-social-open'));assert.deepEqual(f.actions,['garage']);
 });
-test('phone training pause actions retry and advance the real training functions without exposing next during a tutorial',()=>{
- const f=fixture(),buttons=f.d.querySelectorAll('.np-practice-buttons button');f.c.training={tut:0};f.c.paused=true;f.c.updatePauseButtons();assert(!buttons[0].parentElement.hidden);assert(buttons[1].hidden);buttons[0].click();assert.deepEqual(f.actions,['KeyR']);assert(!f.c.paused);
- f.c.training={tut:null};f.c.paused=true;f.c.updatePauseButtons();assert(!buttons[1].hidden);buttons[1].click();assert.deepEqual(f.actions,['KeyR','KeyN']);assert(!f.c.paused);f.c.training=null;f.c.updatePauseButtons();assert(buttons[0].parentElement.hidden);
+test('phone training pause actions retry and advance the real training functions',()=>{
+ const f=fixture(),buttons=f.d.querySelectorAll('.np-practice-buttons button');f.c.training={};f.c.paused=true;f.c.updatePauseButtons();assert(!buttons[0].parentElement.hidden);assert(!buttons[1].hidden);buttons[0].click();assert.deepEqual(f.actions,['KeyR']);assert(!f.c.paused);
+ f.c.paused=true;f.c.updatePauseButtons();assert(!buttons[1].hidden);buttons[1].click();assert.deepEqual(f.actions,['KeyR','KeyN']);assert(!f.c.paused);f.c.training=null;f.c.updatePauseButtons();assert(buttons[0].parentElement.hidden);
 });
-test('phone scoreboard can be dismissed without a keyboard and tutorial uses touch directions only on touch devices',()=>{
- const f=fixture();f.$('board').hidden=false;f.d.querySelector('.np-board-close').click();assert(f.$('board').hidden);assert(!f.c.boardToggle&&!f.c.boardHeld);assert.match(f.c.TUT[0].d(),/left stick/);f.c.isTouch=false;assert.equal(f.c.TUT[0].d(),'Keyboard directions');
+test('phone scoreboard can be dismissed without a keyboard',()=>{
+ const f=fixture();f.$('board').hidden=false;f.d.querySelector('.np-board-close').click();assert(f.$('board').hidden);assert(!f.c.boardToggle&&!f.c.boardHeld);
 });
 
 test('phone quick chat uses the existing message sender and closes when pausing',()=>{

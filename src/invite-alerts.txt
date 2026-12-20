@@ -1,7 +1,6 @@
 // ---- invite alerts: a computer notification for party and clan invites while the game tab is in the background
 (() => {
   const OK = typeof Notification === "function" && window.isSecureContext;
-  const ASKED = "np_notif_asked";
   const away = () => document.hidden || !document.hasFocus();
   function alert(title, body, tag) {
     if (!OK || Notification.permission !== "granted" || !away()) return;
@@ -27,27 +26,29 @@
       alert("Clan invite", cleanName(i.fromName || "Someone") + " invited you to join " + String(i.clanName || "their clan").slice(0, 20) + ".", "np-clan-" + i.id);
     }
   };
-  // ask once (and again after a week if they said "Not now"), on the main menu, never over another pop-up
-  const pop = document.createElement("div");
-  pop.id = "notifPop"; pop.className = "np-corner"; pop.hidden = true;
-  pop.setAttribute("role", "dialog"); pop.setAttribute("aria-labelledby", "notifTitle");
-  pop.innerHTML = '<div class="cf-box"><h2 id="notifTitle">Turn on invite alerts?</h2><p>Get a notification on your computer when a friend invites you to a party or clan, even while Nitro Pitch is in another tab.</p><div class="cf-btns"><button class="sbtn pri" id="notifYes" type="button"><span>Turn on</span></button><button class="sbtn" id="notifNo" type="button"><span>Not now</span></button></div></div>';
-  document.body.append(pop);
-  const later = () => { try { localStorage.setItem(ASKED, String(Date.now())); } catch {} };
-  $("notifYes").onclick = async () => {
-    pop.hidden = true; later();
-    try { const p = await Notification.requestPermission(); toast(p === "granted" ? "Invite alerts are on" : "Invite alerts are off. You can allow them in your browser's site settings."); } catch {}
+  const settings = $("tab-other");
+  if (!OK || !settings) return;
+  const row = document.createElement("div");
+  row.className = "formfoot";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "sbtn";
+  const label = document.createElement("span");
+  button.append(label);
+  const sync = () => {
+    const permission = Notification.permission;
+    label.textContent = permission === "granted" ? "Invite alerts on" :
+      permission === "denied" ? "Invite alerts blocked by browser" : "Enable invite alerts";
+    button.disabled = permission !== "default";
   };
-  $("notifNo").onclick = () => { pop.hidden = true; later(); };
-  const busy = () => mode !== "menu" || [...document.querySelectorAll('[role="dialog"]')].some(d => d !== pop && !d.hidden && d.offsetParent !== null) || document.getElementById("nitropitch-terms-modal") || document.getElementById("np-cookie-dialog")?.open;
-  if (OK && Notification.permission === "default") {
-    let quiet = 0;
-    const t = setInterval(() => {
-      let last = 0; try { last = +localStorage.getItem(ASKED) || 0; } catch {}
-      if (Notification.permission !== "default" || Date.now() - last < 7 * 864e5) { clearInterval(t); return; }
-      // not on a first visit: only after your first match, with nothing else open for half a minute
-      quiet = busy() || document.hidden || (profile.games | 0) < 1 || document.querySelector(".np-cookie-banner[open]") || !$("pnPop").hidden ? 0 : quiet + 1;
-      if (quiet >= 8) { clearInterval(t); pop.hidden = false; }
-    }, 4000);
-  }
+  button.onclick = async () => {
+    button.disabled = true;
+    try { await Notification.requestPermission(); }
+    catch { toast("Could not enable invite alerts. Check your browser settings."); }
+    sync();
+  };
+  row.append(button);
+  settings.append(row);
+  window.addEventListener("focus", sync);
+  sync();
 })();

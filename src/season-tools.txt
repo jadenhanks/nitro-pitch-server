@@ -216,12 +216,8 @@ function npReportChat(r, host) {
     [...$("gGrid").children].forEach((b, i) => { b.hidden = !!gLock(gTab, i) && i !== eq && i !== gSel; });
   };
 }
-// ---- join pop-ups take turns: a first visit gets no patch notes, and the "first kickoff" card waits for the terms notice
+// First-time visitors can find release notes from the menu.
 try { if (!localStorage.getItem("np-patch-seen")) { localStorage.setItem("np-patch-seen", PATCH_NOTES.v); pnState = 1; } } catch {}
-setInterval(() => {
-  const busy = !!document.getElementById("nitropitch-terms-modal") || !$("pnPop").hidden;
-  document.body.classList.toggle("np-pop-busy", busy);
-}, 300);
 // ---- garage: on Goal Explosion, the camera goes to the goal, a ball flies into the net and the selected explosion plays
 const gBoom = { on: false, key: "", t: 0, ball: null, fired: false };
 {

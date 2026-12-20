@@ -81,9 +81,6 @@ input.t,select.t{background:#07111f;border:1px solid #526b8e;border-radius:5px;m
 .lbl .np-clan-logo img{width:32px;height:32px;object-fit:contain;filter:drop-shadow(0 2px 2px #0006);margin-top:-3px}.np-clan-logo b{font:700 10px var(--ui);max-width:100%;letter-spacing:0;text-align:center;margin-top:-4px}
 .lbl .n{flex-shrink:0}.lbl>li>.np-clan-logo{margin-right:2px}.lbl>li>.nm{min-width:0}
 /* Update 5.18: pop-ups added around the game use the same look as the game's own (square box, gradient top edge, slanted buttons) */
-#notifPop{position:fixed;z-index:61;inset:0;display:grid;place-items:center;padding:16px;background:rgba(2,5,12,.66);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-#notifPop[hidden]{display:none}
-#notifPop .cf-box{border-color:rgba(255,212,81,.45)}
 #nitropitch-terms-modal dialog,#np-cookie-dialog,.np-player-dialog{border-radius:0!important;border:1px solid var(--line,rgba(150,180,255,.2))!important;border-top:3px solid transparent!important;border-image:linear-gradient(90deg,#2e8bff,#ffd451,#ff8a1e) 1!important;background:linear-gradient(180deg,#0f1d36,#070d1a)!important;box-shadow:0 30px 90px rgba(0,0,0,.6)!important;font-family:var(--ui,"Chakra Petch","Segoe UI",sans-serif)!important}
 #nitropitch-terms-modal h2,#np-cookie-dialog h2,.np-player-dialog h2{font-family:var(--display,"Russo One",sans-serif)!important;color:#fff!important;text-transform:uppercase;letter-spacing:.04em}
 #nitropitch-terms-modal button,#np-cookie-dialog button:not([data-close]),.np-player-dialog .np-action{border-radius:0!important;border:0!important;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);padding:0 26px!important;min-height:44px;font:700 13px/1 var(--ui,"Chakra Petch",sans-serif)!important;letter-spacing:.12em!important;text-transform:uppercase;color:#edf4ff!important;background:rgba(255,255,255,.1)!important;box-shadow:none!important;cursor:pointer}
@@ -193,7 +190,15 @@ body.np-viewing #boost,body.np-viewing #help{display:none!important}
 .np-corner[hidden]{display:none}
 .np-corner .cf-box{padding:16px 18px;border-top:3px solid #2e8bff;box-shadow:0 20px 50px rgba(0,0,0,.5)}
 .np-corner h2{font-size:18px}.np-corner p{font-size:13px}
-body.np-pop-busy .np-quick-start{visibility:hidden}
+/* Keep the car in view and give Play the strongest accent. */
+#home .nb:not(.big){background:rgba(12,21,35,.91)!important;box-shadow:none}
+#home .nb:not(.big)::before{width:2px;background:var(--dim)}
+#home .nb:not(.big) small{display:none}
+#home .nb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#home .nb:not(.big):hover,#home .nb:not(.big):focus-visible{background:#243550!important}
+#home .nb:not(.big) b{font-size:clamp(16px,2vw,22px);letter-spacing:.025em}
+#npBz{align-self:flex-start;color:var(--dim);font:600 13px/1.5 var(--ui);text-decoration:none;padding:6px 8px}
+#npBz:hover,#npBz:focus-visible{color:var(--gold);text-decoration:underline}
 /* clan card (Players Online › a player's clan): the members list scrolls inside the card */
 #clanCardPop .ad-card{max-height:min(88vh,calc(100dvh - 32px));overflow:hidden}
 #clanCardPop #ccBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-right:4px}

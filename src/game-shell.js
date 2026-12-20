@@ -201,7 +201,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026121902;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026121903;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -273,7 +273,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.91\",\n  \"title\": \"Update 5.91: Nitro Pitch menu styling\",\n  \"notes\": [\n    \"Chat, admin tools and ad cards use Nitro Pitch colors and lettering. The chat dock and compact banner stay in their familiar spots.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.92\",\n  \"title\": \"Update 5.92: A simpler main menu\",\n  \"notes\": [\n    \"Jump straight into Play. The tutorial and first-kickoff prompt have been removed.\",\n    \"Find Free Play and training packs under Practice. Crossover gifts now arrive without a pop-up. Enable invite alerts in Settings when you want them.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -330,10 +330,6 @@ function autoQuality(rawDt) {
   {
     "before": "  c.p.addScaledVector(c.v, dt);\n  carContacts(c, dt);",
     "after": "  NPDrive.move(c, dt);"
-  },
-  {
-    "before": "function startTutorial() {\n  if (loginGate()) return;",
-    "after": "function startTutorial() {\n  if (isBanned) { loginGate(); return; }"
   },
   {
     "before": "function startFreePlay(keepSearch) {\n  if (loginGate()) return;",

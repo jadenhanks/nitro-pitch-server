@@ -429,30 +429,10 @@
       const r = await NPSecure.api.call("crossover", { id: crypto.randomUUID(), from });
       if (r.profile) NPSecure.apply(r.profile);
       ls.set("np-xo-done", "1"); ls.del("np-xo-from");
-      if (!r.claimed) { toast("You already got the Crossover gift on this account."); return true; }
+      if (r.claimed) toast("Crossover gift saved: XP and three drops.");
       try { renderMenuChrome(); } catch {}
-      const g = GAMES[from];
-      jgPop((box, close) => {
-        const ic = h("div", "jg-ic", "🎁"); ic.style.background = "linear-gradient(#ffd451,#ff8a1e)";
-        const ul = h("ul");
-        ul.append(h("li", "", r.xp.toLocaleString() + " XP"), h("li", "", r.px.toLocaleString() + " Rocket Pass XP"), h("li", "", "3 rare drops: Very Rare, Import and Exotic"));
-        box.append(ic, h("h3", "", "Crossover gift!"), h("p", "", "Thanks for coming from " + (g ? g.name : "our other game") + "! Your welcome gift:"), ul,
-          h("small", "", "Open your drops in the Garage. One gift per account – open the other games from the Links button to get theirs too."),
-          button("Let's play", "pri", close));
-      });
       return true;
     } catch (e) { return false; } finally { xoBusy = false; }
-  }
-  function crossoverHint() {
-    const from = ls.get("np-xo-from"), A = window.npAccounts;
-    if (!from || ls.get("np-xo-done") || (A && A.user())) return;
-    const g = GAMES[from];
-    jgPop((box, close) => {
-      const ic = h("div", "jg-ic", "🎁"); ic.style.background = "linear-gradient(#ffd451,#ff8a1e)";
-      const ul = h("ul"); ul.append(h("li", "", "10,000 XP"), h("li", "", "5,000 Rocket Pass XP"), h("li", "", "3 rare drops"));
-      box.append(ic, h("h3", "", "Crossover gift"), h("p", "", "Welcome from " + (g ? g.name : "our other game") + "! Make a free account (or log in) to get:"), ul,
-        button("Make a free account", "pri", () => { close(); try { $("acctBtn").click(); } catch {} }), button("Later", "", close));
-    });
   }
   // wait until the terms notice, the patch notes and other dialogs are closed (pop-ups take turns)
   const quiet = () => new Promise(r => { let n = 0; const t = setInterval(() => { const pn = $("pnPop"); const busy = document.getElementById("nitropitch-terms-modal") || (pn && !pn.hidden) || document.querySelector("dialog[open]"); n = busy ? 0 : n + 1; if (n >= 3) { clearInterval(t); r(); } }, 300); });
@@ -460,7 +440,7 @@
     await authKnown();
     await quiet();
     await offerLinkLogin();
-    if (!(await claimCrossover())) crossoverHint();
+    await claimCrossover();
     // log in later (Account screen): the gift comes then
     const t = setInterval(() => { if (!ls.get("np-xo-from") || ls.get("np-xo-done")) { clearInterval(t); return; } claimCrossover(); }, 4000);
   })();

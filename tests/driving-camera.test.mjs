@@ -70,7 +70,9 @@ test('camera handles a ball passing close to it and fast car resets without NaNs
  f.car.rp.set(-50,1,40);f.ctx.updateCamera(1/60,2);assert(f.camera.position.distanceTo(f.car.rp)<12);assert(finite(f.camLook));
 });
 test('guest practice bypasses account creation while online and banned-player gates remain',()=>{
- assert(html.includes('function startTutorial() {\n  if (isBanned) { loginGate(); return; }'));
+ assert(!html.includes('function startTutorial('));
+ assert(!html.includes('id="prTut"'));
+ assert(!html.includes('Your first kickoff'));
  assert(html.includes('function startFreePlay(keepSearch) {\n  if (isBanned) { loginGate(); return; }'));
  assert(html.includes('function startSearch(kind, playlists, extraId) {\n  if (loginGate()) return false;'));
  assert(html.includes('function joinPrivate(name, pass) {\n  if (loginGate()) return;'));
@@ -82,14 +84,13 @@ test('new camera defaults apply to fresh players without resetting saved camera 
  const fresh=ctx.defaults();assert.equal(fresh.fov,105);assert.equal(fresh.shake,false);
  const saved=ctx.parse({...fresh,fov:96,dist:310,height:130,stiff:.8,shake:true});assert.equal(saved.s.fov,96);assert.equal(saved.s.dist,310);assert.equal(saved.s.height,130);assert.equal(saved.s.shake,true);assert.equal(saved.upgraded,false);
 });
-test('the actual tutorial and free-play entry points accept guests but still reject banned accounts',()=>{
- const f=fixture(),ctx=f.ctx;let started=0,gates=0,hidden=0;
- Object.assign(ctx,{isBanned:false,loginGate(){gates++;return true;},startOfflineMatch(){started++;ctx.mode='offline';},exh:{arena:0},training:null,freePlay:false,search:null,toast(){},renderHelp(){},renderSearchBar(){},resetBallAt(){},setupTutStep(){},hideMenu(){hidden++;}});
- const tutorial=html.slice(html.indexOf('function startTutorial()'),html.indexOf('function setupTutStep()'));
+test('free play accepts guests and rejects banned accounts',()=>{
+ const f=fixture(),ctx=f.ctx;let started=0,gates=0;
+ Object.assign(ctx,{isBanned:false,loginGate(){gates++;return true;},startOfflineMatch(){started++;ctx.mode='offline';},exh:{arena:0},training:null,freePlay:false,search:null,toast(){},renderHelp(){},renderSearchBar(){},resetBallAt(){},hideMenu(){}});
  const free=html.slice(html.indexOf('function startFreePlay('),html.indexOf('// free play while you search'));
- vm.runInContext(tutorial+'\n'+free,ctx);ctx.startTutorial();assert.equal(started,1);assert.equal(gates,0);assert.equal(ctx.training.tut,0);assert.equal(hidden,1);
- ctx.startFreePlay();assert.equal(started,2);assert.equal(ctx.freePlay,true);assert.equal(gates,0);
- ctx.isBanned=true;ctx.startTutorial();ctx.startFreePlay();assert.equal(started,2);assert.equal(gates,2);
+ vm.runInContext(free,ctx);
+ ctx.startFreePlay();assert.equal(started,1);assert.equal(ctx.freePlay,true);assert.equal(gates,0);
+ ctx.isBanned=true;ctx.startFreePlay();assert.equal(started,1);assert.equal(gates,1);
 });
 
 
