@@ -49,7 +49,7 @@ export default {
           })
           .on("head", {
             element(element) {
-              const publisherTag = url.hostname === "badboyman.fun"
+              const publisherTag = ["badboyman.fun", "goalsrush.site"].includes(url.hostname)
                 ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2593476372153300" crossorigin="anonymous" data-ad-frequency-hint="45s"></script>'
                 : '';
               element.prepend(publisherTag + '<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/game-directory.js"></script><script src="/loading-banners.js"></script><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
@@ -61,7 +61,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026122015");
+      response.headers.set("X-Nitropitch-Build", "2026122016");
       return response;
     }
     return env.ASSETS.fetch(req);
