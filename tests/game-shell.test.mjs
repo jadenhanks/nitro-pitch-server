@@ -64,3 +64,19 @@ test('More uses native menu cards, returns home, and exposes a crawlable About p
  vm.runInContext(html.slice(start,end),ctx);assert.equal(ctx.goBack(),true);assert.equal(ctx.screen,'home');
  const schema=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);assert.equal(schema['@type'],'VideoGame');assert.equal(schema.url,'https://nitropitch.app/');
 });
+
+test('HEAD returns shell metadata without transforming an empty asset', async () => {
+  const worker = (await readFile(new URL('src/worker.js',root),'utf8')).split('export default ')[1];
+  const route = vm.runInNewContext('('+worker.trim().replace(/;$/, '')+')', {
+    Response, Request, URL, Headers, progressFetch:()=>null, opsFetch:()=>null, migrationFetch:()=>null
+  });
+  const env = {ASSETS:{fetch:async req=>{
+    assert.equal(req.method,'HEAD');
+    return new Response(null,{headers:{'Content-Type':'text/html','Content-Length':'100'}});
+  }}};
+  const response=await route.fetch(new Request('https://nitropitch.app/',{method:'HEAD'}),env);
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get('X-Nitropitch-Build'),(await readFile(new URL('public/version.txt',root),'utf8')).trim());
+  assert.equal(response.headers.get('Content-Length'),null);
+  assert.equal(response.body,null);
+});

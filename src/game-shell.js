@@ -35,6 +35,22 @@ import gameAds from "./game-ads.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `me.hit = { n: me.hitN, p:`,
+    after: `me.hit = { n: me.hitN, k: match.k, ts: Math.round(performance.now()), p:`
+  },
+  {
+    before: `if (d < 1e-4) { _n.copy(b.p).sub(_hc); if (_n.lengthSq() < 1e-6) _n.set(0, 1, 0); _n.normalize(); d = 0; }`,
+    after: `if (d < 1e-8) {
+      // Inside the oriented box, the closest surface is its nearest face.
+      const dx = h[0] - Math.abs(_l.x), dy = h[1] - Math.abs(_l.y), dz = h[2] - Math.abs(_l.z);
+      if (dy <= dx && dy <= dz) _n.set(0, Math.sign(_l.y) || 1, 0);
+      else if (dx <= dz) _n.set(Math.sign(_l.x) || 1, 0, 0);
+      else _n.set(0, 0, Math.sign(_l.z) || 1);
+      _n.applyQuaternion(c.q);
+      d = -Math.min(dx, dy, dz);
+    }`
+  },
+  {
     before: `const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));`,
     after: `// WebGL antialiasing is fixed at context creation. High still has its own multisampled bloom target.
@@ -144,8 +160,31 @@ function autoQuality(rawDt) {
     "after": "  // corrections from the host glide in over a moment instead of the ball jumping (only a real teleport snaps)\n  if (jump < 10 * BR) ball.off.add(_t.subVectors(ball.p, np)); else ball.off.set(0, 0, 0);\n  if (ball.off.length() > 4 * BR) ball.off.setLength(4 * BR);"
   },
   {
-    "before": "        moveBallTo(new V3(pr.h.p[0], pr.h.p[1], pr.h.p[2]).addScaledVector(nv, age), nv);",
-    "after": "        // a 50/50 (both touch at once, kickoffs especially): mix the two hits where the ball is, instead of the later\n        // message replacing the earlier touch and the ball jumping to where the other player sent it\n        const lt = touches.length ? touches[touches.length - 1] : null;\n        if (lt && lt.key !== p.peer && nowS() - lt.t < 0.25) { const diff = _t.subVectors(nv, ball.v).length(); nv.add(ball.v).multiplyScalar(0.5); nv.y += Math.min(diff * 0.2, 12); moveBallTo(ball.p.clone(), nv); }\n        else moveBallTo(new V3(pr.h.p[0], pr.h.p[1], pr.h.p[2]).addScaledVector(nv, age), nv);"
+    before: `      if (isAuthority && match.ph === "play" && Math.abs(pr.h.p[0]) < W + 1 && Math.abs(pr.h.p[2]) < L + GD + 1) {
+        const sp = Math.hypot(pr.h.v[0], pr.h.v[1], pr.h.v[2]);
+        const nv = new V3(pr.h.v[0], pr.h.v[1], pr.h.v[2]).multiplyScalar(sp > BALL_MAX ? BALL_MAX / sp : 1);
+        const age = clamp((performance.now() - snapTime(r, pr.ts)) / 1000, 0.03, 0.2);
+        moveBallTo(new V3(pr.h.p[0], pr.h.p[1], pr.h.p[2]).addScaledVector(nv, age), nv);
+`,
+    after: `      // A guest reports a strike. The host owns the ball position between strikes.
+      const contact = new V3().fromArray(pr.h.p);
+      const sent = snapTime(r, pr.ts);
+      const held = Number.isFinite(pr.ts) && Number.isFinite(pr.h.ts) ? Math.max(0, pr.ts - pr.h.ts) : 0;
+      const elapsed = Math.max(0, (performance.now() - sent + held) / 1000);
+      const reach = 3 * BR + ball.v.length() * elapsed;
+      if (isAuthority && match.ph === "play" && elapsed <= 0.5 && (pr.h.k == null || pr.h.k === match.k) &&
+          Math.abs(contact.x) < W + 1 && Math.abs(contact.z) < L + GD + 1 && contact.distanceToSquared(ball.p) <= reach * reach) {
+        const nv = new V3().fromArray(pr.h.v);
+        const sp = nv.length();
+        nv.clampLength(0, BALL_MAX);
+        const lt = touches[touches.length - 1];
+        if (lt && lt.key !== p.peer && lt.team !== r.team && nowS() - lt.t < 0.15 + elapsed) {
+          const difference = nv.distanceTo(ball.v);
+          nv.lerp(ball.v, 0.5);
+          nv.y += Math.min(difference * 0.2, 12);
+        }
+        ball.v.copy(nv).clampLength(0, BALL_MAX);
+`
   },
   {
     "before": "        s.car.g.position.y = 0.24 + RIDE + (e.garage ? 0 : Math.sin(now * 2 + n) * 0.03);",
@@ -201,7 +240,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122002;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -273,7 +312,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.94\",\n  \"title\": \"Update 5.94: Full-height menus\",\n  \"notes\": [\n    \"The ad now floats at the bottom center of the menu. You can see and use the menu on either side of it.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.95\",\n  \"title\": \"Update 5.95: Cleaner kickoffs\",\n  \"notes\": [\n    \"Contested online hits keep the ball on the pitch where the cars meet.\",\n    \"A ball caught inside a car now clears the nearest face in one step.\",\n    \"Team scores and overtime are easier to read, and offline matches no longer show a reconnecting message.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -627,10 +666,7 @@ function autoQuality(rawDt) {
     "before": "    else if (nowS() - me.lastHit > 0.4) {",
     "after": "    else if (npBallSettled()) {"
   },
-  {
-    "before": "if (lt && lt.key !== p.peer && nowS() - lt.t < 0.25)",
-    "after": "if (lt && lt.key !== p.peer && lt.team !== r.team && nowS() - lt.t < 0.15)"
-  },
+
   {
     "before": "  roomApi = room; onlineOk = true;\n",
     "after": "  roomApi = room; onlineOk = true;\n  // the lobby's recent chat (kept by the server), so the chat isn't empty when you arrive\n  if (typeof room.on === \"function\") room.on(\"chat-history\", m => lchatHistory(m && m.msgs));\n"

@@ -136,6 +136,7 @@
   }
   function tick(){
     load();const connection=mode==='online'&&game?game:roomApi,info=connection?.connectionInfo?.();const chip=$('np-connection');
+    if(chip) chip.hidden = mode === 'offline';
     if(chip){const connected=info?.connected===true,recent=info?.lastReply&&Date.now()-info.lastReply<30000;const text=!connected?'Reconnecting…':!recent?'Checking connection…':'Server ping: '+info.pingMs+' ms';if(chip.textContent!==text)chip.textContent=text;chip.dataset.quality=!connected?'offline':!recent||info.pingMs>120?'slow':'good';chip.title='Round-trip time to the shared game server. This does not measure graphics performance.';}
     if(rematchState&&(match.mid!==rematchState.mid||mode!=='online'||!game))rematchState=null;bindRematch();renderRematch();updateMemberStatus();
   }

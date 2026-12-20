@@ -39,23 +39,26 @@ export default {
       headers.delete("If-Modified-Since");
       const asset = await env.ASSETS.fetch(new Request(req, { headers }));
       if (!asset.ok || !asset.headers.get("Content-Type")?.includes("text/html")) return asset;
-      const gameHtml = applyGameFixes(await asset.text());
-      const gameAsset = new Response(gameHtml, asset);
-      const transformed = new HTMLRewriter()
-        .on('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]', {
-          element(element) { element.remove(); }
-        })
-        .on("head", {
-          element(element) {
-            element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
-          }
-        }).transform(gameAsset);
-      const response = new Response(transformed.body, transformed);
+      let response = new Response(null, asset);
+      if (req.method !== "HEAD") {
+        const gameHtml = applyGameFixes(await asset.text());
+        const gameAsset = new Response(gameHtml, asset);
+        const transformed = new HTMLRewriter()
+          .on('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]', {
+            element(element) { element.remove(); }
+          })
+          .on("head", {
+            element(element) {
+              element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
+            }
+          }).transform(gameAsset);
+        response = new Response(transformed.body, transformed);
+      }
       response.headers.delete("ETag");
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026122001");
+      response.headers.set("X-Nitropitch-Build", "2026122002");
       return response;
     }
     return env.ASSETS.fetch(req);

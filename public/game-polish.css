@@ -266,3 +266,26 @@ body.np-viewing #boost,body.np-viewing #help{display:none!important}
 
 #npProfileSave{font:600 10px/1.3 var(--ui);color:var(--dim);text-transform:none;letter-spacing:0}
 #npProfileSave button{margin-left:4px;color:var(--gold);background:transparent;border:0;text-decoration:underline;cursor:pointer}
+
+/* Keep the match clock readable against both bright and night arenas. */
+#score .t {
+  display: grid;
+  place-items: center;
+  color: #fff;
+  line-height: 1;
+  text-shadow: 0 1px 3px #071223;
+}
+#score .b { background: linear-gradient(120deg, #10458a, #2465ac); }
+#score .o { background: linear-gradient(120deg, #ae4517, #84300e); }
+#score .clk {
+  background: #101b2b;
+  color: #f4f8ff;
+  border-color: #667992;
+}
+#score .clk.ot {
+  color: #ffe39b;
+  border-bottom: 3px solid #ffc451;
+}
+
+/* The latency chip sits at the edge; match alerts use the centered banner. */
+#np-connection { left: auto; transform: none; }
