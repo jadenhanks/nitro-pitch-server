@@ -13,7 +13,7 @@ export { DomainTransfer } from "./domain-migration.js";
 
 // sites allowed to use the rooms (your copies of the game); anything else is refused
 // (crazygames.com: the CrazyGames version of the game, which plays online through this server)
-const ORIGIN_OK = /^https:\/\/(www\.)?goalsrush\.site$|^https:\/\/([a-z0-9-]+\.)*bibleway\.workers\.dev$|^https:\/\/([a-z0-9-]+\.)*crazygames\.(com|io|dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+const ORIGIN_OK = /^https:\/\/(www\.)?(?:goalsrush\.site|badboyman\.fun)$|^https:\/\/([a-z0-9-]+\.)*bibleway\.workers\.dev$|^https:\/\/([a-z0-9-]+\.)*crazygames\.(com|io|dev)$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 // AdSense display ad unit (numbers only, from AdSense → Ads → By ad unit) for the game's banners; empty = no banners.
 const AD_SLOT = "8604412465";
@@ -49,7 +49,10 @@ export default {
           })
           .on("head", {
             element(element) {
-              element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/game-directory.js"></script><script src="/loading-banners.js"></script><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
+              const publisherTag = ["badboyman.fun", "goalsrush.site"].includes(url.hostname)
+                ? '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2593476372153300" crossorigin="anonymous" data-ad-frequency-hint="45s"></script>'
+                : '';
+              element.prepend(publisherTag + '<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/game-directory.js"></script><script src="/loading-banners.js"></script><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
             }
           }).transform(gameAsset);
         response = new Response(transformed.body, transformed);
@@ -58,7 +61,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026122015");
+      response.headers.set("X-Nitropitch-Build", "2026122017");
       return response;
     }
     return env.ASSETS.fetch(req);
