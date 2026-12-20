@@ -80,3 +80,21 @@ test('HEAD returns shell metadata without transforming an empty asset', async ()
   assert.equal(response.headers.get('Content-Length'),null);
   assert.equal(response.body,null);
 });
+
+test('closing a pinned scoreboard suppresses held inputs until release', () => {
+  const start=html.indexOf('let boardDismissed = false;');
+  const end=html.indexOf('let rebind = null;',start);
+  const board={hidden:false};
+  const context={boardToggle:true,boardHeld:true,$:()=>board};
+  vm.runInNewContext(html.slice(start,end),context);
+  context.closeMatchBoard();
+  assert.ok(board.hidden);
+  assert.equal(context.boardToggle,false);
+  context.updateBoardHold(true);
+  assert.equal(context.boardHeld,false);
+  context.updateBoardHold(false);
+  context.updateBoardHold(true);
+  assert.equal(context.boardHeld,true);
+  context.updateBoardHold(false);
+  assert.equal(context.boardHeld,false);
+});

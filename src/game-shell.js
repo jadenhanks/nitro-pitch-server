@@ -35,6 +35,60 @@ import gameAds from "./game-ads.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `L = 5120 * UU, H = 2048 * UU`,
+    after: `L = 5120 * UU, H = 2112 * UU`
+  },
+  {
+    before: `let rebind = null;`,
+    after: `let boardDismissed = false;
+function closeMatchBoard() {
+  boardToggle = false;
+  boardHeld = false;
+  boardDismissed = true;
+  $("board").hidden = true;
+}
+function updateBoardHold(pressed) {
+  if (!pressed) boardDismissed = false;
+  boardHeld = pressed && !boardDismissed;
+}
+let rebind = null;`
+  },
+  {
+    before: `if (keyIs("board", e.code)) boardHeld = true;`,
+    after: `if (keyIs("board", e.code) && boardToggle) closeMatchBoard();
+  if (e.code === "Escape" && !$("board").hidden && !paused) {
+    e.preventDefault(); closeMatchBoard(); return;
+  }`
+  },
+  {
+    before: `addEventListener("keyup", e => { keys.delete(e.code); if (keyIs("board", e.code)) boardHeld = false; });
+addEventListener("blur", () => { keys.clear(); boardHeld = false; });`,
+    after: `addEventListener("keyup", e => keys.delete(e.code), true);
+function releaseMatchInputs() { keys.clear(); closeMatchBoard(); }
+addEventListener("blur", releaseMatchInputs);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseMatchInputs(); });
+addEventListener("pointercancel", e => {
+  if (e.pointerType === "mouse") for (let b = 0; b < 5; b++) keys.delete("Mouse" + b);
+});`
+  },
+  {
+    before: `if (keyIs("board", c)) boardHeld = true;`,
+    after: `if (keyIs("board", c) && boardToggle) closeMatchBoard();`
+  },
+  {
+    before: `      if (keyIs("board", c)) boardHeld = false;`,
+    after: ``
+  },
+  {
+    before: `if (board !== e.board) boardHeld = board;`,
+    after: `if (board && !e.board && boardToggle) closeMatchBoard();
+  updateBoardHold(held("board") || board);`
+  },
+  {
+    before: `if (inMatchView()) boardToggle = !boardToggle;`,
+    after: `if (inMatchView()) { if (boardToggle || boardHeld) closeMatchBoard(); else boardToggle = true; }`
+  },
+  {
     before: `me.hit = { n: me.hitN, p:`,
     after: `me.hit = { n: me.hitN, k: match.k, ts: Math.round(performance.now()), p:`
   },
@@ -240,7 +294,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122006;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122007;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -312,7 +366,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.99\",\n  \"title\": \"Update 5.99: Redline moves to its own site\",\n  \"notes\": [\n    \"Open Links and choose Redline to ride at redlinebike.world.\",\n    \"The in-game ad now sits at the bottom center, aligned with the menu banner.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.100\",\n  \"title\": \"Update 5.100: Scoreboard and ceiling shots\",\n  \"notes\": [\n    \"Close the match scoreboard with Escape or the Close scoreboard button. Switching tabs also clears it.\",\n    \"The arena ceiling is slightly higher for a little more room on aerial shots.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
