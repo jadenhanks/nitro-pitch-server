@@ -30,6 +30,9 @@ import sideswipeMenu from "./sideswipe-menu.txt";
 import graphics from "./graphics.txt";
 import margay from "./margay.txt";
 import gameAds from "./game-ads.txt";
+import carDetails from "./car-details.txt";
+import ballSurface from "./ball-surface.txt";
+import ballPhysics from "./ball-physics.txt";
 // The original game is a single prebuilt HTML asset. Keep the small, reviewed
 // compatibility changes here while the asset stays unchanged. Test these anchors
 // whenever replacing public/index.html with a new game build.
@@ -168,20 +171,21 @@ function autoQuality(rawDt) {
 `,
     after: `      // A guest reports a strike. The host owns the ball position between strikes.
       const contact = new V3().fromArray(pr.h.p);
-      const sent = snapTime(r, pr.ts);
+      const sent = r.sentMs ?? snapTime(r, pr.ts);
       const held = Number.isFinite(pr.ts) && Number.isFinite(pr.h.ts) ? Math.max(0, pr.ts - pr.h.ts) : 0;
-      const elapsed = Math.max(0, (performance.now() - sent + held) / 1000);
+      const elapsed = Math.max(0, (performance.now() - sent + held + (r.lagMs || 0)) / 1000);
       const reach = 3 * BR + ball.v.length() * elapsed;
-      if (isAuthority && match.ph === "play" && elapsed <= 0.5 && (pr.h.k == null || pr.h.k === match.k) &&
+      // Acknowledge the other half of an already simulated kickoff without applying it twice.
+      const paired = ball.duel?.hit && ball.duel.key === p.peer && nowS() < ball.duel.until &&
+        contact.x ** 2 + contact.z ** 2 < BR * BR && contact.y < 2 * BR;
+      if (!paired && isAuthority && match.ph === "play" && elapsed <= 0.5 && (pr.h.k == null || pr.h.k === match.k) &&
           Math.abs(contact.x) < W + 1 && Math.abs(contact.z) < L + GD + 1 && contact.distanceToSquared(ball.p) <= reach * reach) {
         const nv = new V3().fromArray(pr.h.v);
         const sp = nv.length();
         nv.clampLength(0, BALL_MAX);
         const lt = touches[touches.length - 1];
-        if (lt && lt.key !== p.peer && lt.team !== r.team && nowS() - lt.t < 0.15 + elapsed) {
-          const difference = nv.distanceTo(ball.v);
+        if (lt && lt.key !== p.peer && lt.team !== r.team && Math.abs(nowS() - lt.t - elapsed) < 0.045) {
           nv.lerp(ball.v, 0.5);
-          nv.y += Math.min(difference * 0.2, 12);
         }
         ball.v.copy(nv).clampLength(0, BALL_MAX);
 `
@@ -240,7 +244,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122006;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122007;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -312,7 +316,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.99\",\n  \"title\": \"Update 5.99: Redline moves to its own site\",\n  \"notes\": [\n    \"Open Links and choose Redline to ride at redlinebike.world.\",\n    \"The in-game ad now sits at the bottom center, aligned with the menu banner.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.100\",\n  \"title\": \"Update 5.100 · Kickoff and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -850,7 +854,698 @@ function autoQuality(rawDt) {
   {
     "before": "<div id=\"stage\"></div>",
     "after": "<div id=\"npBoot\" aria-hidden=\"true\"><div class=\"nb-mid\"><img src=\"/nitro-pitch-icon.png\" alt=\"\" width=\"96\" height=\"96\"><b>NITRO <i>PITCH</i></b><div class=\"nb-bar\"><span></span></div><small>Loading the game…</small></div><div class=\"nb-tip\"><em>TIP</em><span id=\"npBootTip\"></span></div></div><style>#npBoot{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 40%,#123a6b 0%,#060b18 70%);color:#fff;font-family:system-ui,sans-serif;transition:opacity .4s}#npBoot.out{opacity:0;pointer-events:none}#npBoot .nb-mid{display:grid;justify-items:center;gap:14px}#npBoot img{border-radius:20px;box-shadow:0 10px 30px rgba(0,0,0,.5)}#npBoot b{font:italic 900 40px/1 system-ui,sans-serif;letter-spacing:1px}#npBoot b i{color:#4fc3ff}#npBoot small{font-weight:700;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.6)}#npBoot .nb-bar{position:relative;width:min(380px,78vw);height:10px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(255,255,255,.15)}#npBoot .nb-bar span{position:absolute;inset:0;width:40%;border-radius:99px;background:linear-gradient(90deg,#1e7bff,#4fc3ff,#e8f8ff);animation:nbSlide 1.1s ease-in-out infinite}@keyframes nbSlide{0%{left:-40%}100%{left:100%}}#npBoot .nb-tip{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:10px;align-items:center;width:max-content;max-width:min(560px,90vw);padding:10px 16px;border-radius:12px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.15);font-weight:600;font-size:14px}#npBoot .nb-tip em{flex:none;padding:2px 8px;border-radius:6px;background:#4fc3ff;color:#06101f;font-style:italic;font-weight:900}</style><script>(function(){var t=[\"Brush your teeth for two whole minutes. Your car doesn't have teeth, but you do.\", \"Drink some water. Even rocket cars need a pit stop.\", \"Aim for the bottom half of the ball to pop it up into the air.\", \"Boost pads on the field refill your boost. Grab them on the way back.\", \"Stretch your fingers! Aerials are hard work.\", \"Missed an open net? Blame the ball. It moved.\", \"Say “nice shot” in chat. It costs nothing and feels great.\", \"Rotate back on defence. Two players chasing one ball is a party, not a plan.\", \"Take a break now and then. The pitch will still be here.\", \"One account works in all of Jaden's Games. Open the Links button to try the others and get a free gift.\"],e=document.getElementById(\"npBootTip\"),i=Math.floor(Math.random()*t.length);function s(){if(e)e.textContent=t[i++%t.length];}s();var iv=setInterval(s,3500);document.addEventListener(\"DOMContentLoaded\",function(){setTimeout(function(){clearInterval(iv);var b=document.getElementById(\"npBoot\");if(b){b.classList.add(\"out\");setTimeout(function(){b.remove();},450);}},300);});})();</script>\n<div id=\"stage\"></div>"
+  },
+];
+
+const matchPatches = [
+  // Ball contacts, kickoff resets and snapshot prediction use the same arena rules.
+  {
+    before: `const _hs = new V3();
+function stepBall(b, dt) {`,
+    after: ballPhysics + '\nconst _hs = new V3();\nfunction stepBall(b, dt) {'
+  },
+  {
+    before: '  b.v.addScaledVector(_bvp, -(1 + BALL_E));',
+    after: `  // Kill tiny gravity-induced hops on resting and rolling contacts.
+  const bounce = BALL_E * clamp((-vn - 0.45) / 0.65, 0, 1);
+  b.v.addScaledVector(_bvp, -(1 + bounce));`
+  },
+  {
+    before: `  b.p.addScaledVector(b.v, dt);
+  arenaBall(b, BR);`,
+    after: '  advanceBall(b, dt);'
+  },
+  {
+    before: `      b.v.addScaledVector(_pn, -(1 + (flat ? PUCK_FLOOR_E : PUCK_WALL_E)) * vn);`,
+    after: `      const bounce = flat && -vn < 0.45 ? 0 : flat ? PUCK_FLOOR_E : PUCK_WALL_E;
+      b.v.addScaledVector(_pn, -(1 + bounce) * vn);`
+  },
+  {
+    before: `  const relSpeed = Math.min(_t.copy(b.v).sub(c.v).length(), U(4600));`,
+    after: `  // Grazing along a door should not deliver a full-speed shot. Direct hits
+  // retain their power and a rotating nose still contributes to the impulse.
+  const relSpeed = Math.min(_t.subVectors(b.v, c.v).length(), -rv * 1.25, U(4600));`
+  },
+  {
+    before: `  c.touchT = nowS();
+  if (fresh) {
+    c.hitCD = STEP * 1.5;`,
+    after: `  c.touchT = nowS();
+  c.hitCD = 4 * STEP;   // one extra strike per contact, including a sustained dribble
+  if (fresh) {`
+  },
+  {
+    before: `  c.jg = 0; c.jx.set(0, 0, 0); c.restT = 0; c.restAge = 0; c.recT = 0;`,
+    after: `  c.hitCD = 0; c.touchT = -9; c.steerAngle = 0;
+  c.jg = 0; c.jx.set(0, 0, 0); c.restT = 0; c.restAge = 0; c.recT = 0;`
+  },
+  {
+    before: `  if (gm === 2) return out.set(0, HOOP_DROP, 0);
+  if (gm === 1) return out.set(0, BR, (match.s[0] + match.s[1] === 0 ? -1 : match.lg === 0 ? 1 : -1) * HS_KICK_Z);
+  return out.set(0, BR, 0);`,
+    after: `  if (gm === 2) return out.set(0, HOOP_DROP, 0);
+  const height = BR + BALL_MARGIN;
+  if (gm === 1) return out.set(0, height, (match.s[0] + match.s[1] === 0 ? -1 : match.lg === 0 ? 1 : -1) * HS_KICK_Z);
+  return out.set(0, height, 0);`
+  },
+  {
+    before: `    return [x, z, team === 0 ? 0 : Math.PI];
   }
+  const order = [0, 1, 2, 3, 4], r = rng(k * 7919 + 13);`,
+    after: `    return [x, z, Math.atan2(-x, -z)];
+  }
+  const order = [0, 1, 2, 3, 4], r = rng(k * 7919 + 13);`
+  },
+  {
+    before: `  const dx = Math.abs(x) > 1000 * UU ? -Math.sign(x) * Math.SQRT1_2 : 0, dz = -Math.sign(z) * (dx ? Math.SQRT1_2 : 1);
+  return [x, z, Math.atan2(dx, dz)];`,
+    after: `  // Aim each slot at the actual kickoff point, including the Heatseeker serve.
+  return [x, z, Math.atan2(-x, kickBallPos(_kbp).z - z)];`
+  },
+  {
+    before: `  kickBallPos(_kbp); resetBallAt(_kbp.x, _kbp.y, _kbp.z); ball.hsT = -1; ball.hsS = 0; ball.hoop = -1;
+  modeKickoff();`,
+    after: `  // A guest joining a live play already has the host's ball, including mode state.
+  if (isAuthority || match.ph === "countdown" || match.ph === "lobby") {
+    kickBallPos(_kbp); resetBallAt(_kbp.x, _kbp.y, _kbp.z);
+    ball.hsT = -1; ball.hsS = 0; ball.hoop = -1;
+    ball.frz = 0; ball.stick = null;
+    modeKickoff();
+  }
+  ball.duel = null;
+  me.hit = null; me.lastHit = -9; jpLatch = false;
+  replay.frames.length = 0;
+  BP.dirty = true;`
+  },
+  {
+    before: `  if (match.k !== me.kick) { me.kick = match.k; kickoffReset(); }
+  gMul = [1, 0.5, 1.75][match.mut[2]] || 1;
+  { const gm = match.mut[6] | 0; modeFlags(gm); if (gm !== shownMode) showGameMode(gm); if (heatOn) heatBallColour(ball.hsT >= 0 ? ball.hsT : -1); }
+  const nb = snowOn ? PUCK_R : [BALL_R, BALL_R * 1.5, BALL_R * 0.75][match.mut[3]] || BALL_R;
+  if (nb !== BR || ballMesh.scale.x !== BR / 2) { BR = nb; ballMesh.scale.setScalar(BR / 2); }`,
+    after: `  setBallRules();
+  if (match.k !== me.kick) { me.kick = match.k; kickoffReset(); }
+  const gm = match.mut[6] | 0;
+  if (gm !== shownMode) showGameMode(gm);
+  if (heatOn) heatBallColour(ball.hsT >= 0 ? ball.hsT : -1);
+  if (ballMesh.scale.x !== BR / 2) ballMesh.scale.setScalar(BR / 2);`
+  },
+  {
+    before: `  // a jump press is kept until a physics step uses it (high refresh rates render frames with no step)`,
+    after: `  contactPlayers.length = 0;
+  if (onTeam) contactPlayers.push(me);
+  if (isAuthority) for (const bot of bots) contactPlayers.push(bot);
+  // a jump press is kept until a physics step uses it (high refresh rates render frames with no step)`
+  },
+  {
+    before: `    if (match.ph === "play") {
+      stepBall(ball, STEP);
+      if (onTeam && ball.stick !== mk && carBall(me.car, ball)) {
+        if (isAuthority) onTouch(mk, me.team, me.name);
+        else { me.hitN++; me.lastHit = nowS(); me.hit = { n: me.hitN, k: match.k, ts: Math.round(performance.now()), p: [r2(ball.p.x), r2(ball.p.y), r2(ball.p.z)], v: [r2(ball.v.x), r2(ball.v.y), r2(ball.v.z)], w: [r2(ball.w.x), r2(ball.w.y), r2(ball.w.z)] }; }
+      }
+      if (isAuthority) for (const b of bots) if (ball.stick !== b.key && carBall(b.car, ball)) onTouch(b.key, b.team, b.name);`,
+    after: `    if (match.ph === "play" && scoringTeam(ball) < 0) {
+      stepBall(ball, STEP);
+      // Once it has crossed, a later substep in the same frame cannot save it.
+      if (scoringTeam(ball) >= 0) continue;
+      const striker = resolveBallContacts(ball, contactPlayers, mk);
+      if (striker) {
+        if (isAuthority) onTouch(striker === me ? mk : striker.key, striker.team, striker.name);
+        else {
+          me.hitN++; me.lastHit = nowS();
+          me.hit = { n: me.hitN, k: match.k, ts: Math.round(performance.now()),
+            p: [r2(ball.p.x), r2(ball.p.y), r2(ball.p.z)],
+            v: [r2(ball.v.x), r2(ball.v.y), r2(ball.v.z)],
+            w: [r2(ball.w.x), r2(ball.w.y), r2(ball.w.z)] };
+        }
+      }`
+  },
+  {
+    before: 'let overT = 0, botT = 0;',
+    after: `function scoringTeam(b) {
+  if (hoopsOn) return b.hoop === 0 || b.hoop === 1 ? b.hoop : -1;
+  const crossed = dropOn ? b.p.y < -BR * 1.5 : Math.abs(b.p.z) > L + 4.25 * UU + BR;
+  if (!crossed) return -1;
+  return b.p.z > 0 ? 0 : 1;
+}
+let overT = 0, botT = 0;`
+  },
+  {
+    before: `    const scored = hoopsOn ? (ball.hoop === 0 || ball.hoop === 1 ? ball.hoop : -1) : dropOn ? (ball.p.y < -BR * 1.5 ? (ball.p.z > 0 ? 0 : 1) : -1) : Math.abs(ball.p.z) > L + 4.25 * UU + BR ? (ball.p.z > 0 ? 0 : 1) : -1;`,
+    after: '    const scored = scoringTeam(ball);'
+  },
+  {
+    before: `  const t = { p: b.p.clone(), v: b.v.clone(), w: (b.w || new V3()).clone() }, keep = bounceImpact;
+  for (let i = 0; i < 360; i++) { stepBall(t, STEP); if (t.hoop === 0 || t.hoop === 1) { bounceImpact = keep; return 1 - t.hoop; } if (dropOn) { if (t.p.y < -BR) { bounceImpact = keep; return t.p.z > 0 ? 1 : 0; } continue; } if (Math.abs(t.p.z) > L + 4.25 * UU + BR) { bounceImpact = keep; return t.p.z > 0 ? 1 : 0; } }`,
+    after: `  const t = { p: b.p.clone(), v: b.v.clone(), w: b.w.clone(), hsT: b.hsT, hsS: b.hsS };
+  const keep = bounceImpact;
+  for (let i = 0; i < 360; i++) {
+    stepBall(t, STEP);
+    const team = scoringTeam(t);
+    if (team >= 0) { bounceImpact = keep; return 1 - team; }
+  }`
+  },
+  {
+    before: '  BP.gi = -1; BP.gs = 0;',
+    after: `  s.hsT = ball.hsT; s.hsS = ball.hsS; s.hoop = -1;
+  BP.gi = -1; BP.gs = 0;`
+  },
+  {
+    before: `    if (BP.gi < 0) { stepBall(s, BP_DT); if (Math.abs(s.p.z) > L + BR) { BP.gi = i; BP.gs = Math.sign(s.p.z); } }`,
+    after: `    if (BP.gi < 0) {
+      stepBall(s, BP_DT);
+      if (scoringTeam(s) >= 0) { BP.gi = i; BP.gs = Math.sign(s.p.z); }
+    }`
+  },
+  {
+    before: '  modeHostIn(g);',
+    after: `  setBallRules();
+  modeHostIn(g);`
+  },
+  {
+    before: `    const hp = new V3(g.b[0], g.b[1], g.b[2]), hv = new V3(g.b[3], g.b[4], g.b[5]);
+    const age = clamp((performance.now() - (hostSnapT || performance.now())) / 1000, 0, 0.25);
+    const gy = heatOn && ball.hsT >= 0 ? 0 : BALL_G0 * gMul;
+    hp.addScaledVector(hv, age); hp.y = Math.max(snowOn ? PUCK_HH : dropOn ? -50 : BR, hp.y + 0.5 * gy * age * age); hv.y += gy * age;
+    if (match.ph === "countdown" || match.ph === "lobby") { kickBallPos(_kbp); resetBallAt(_kbp.x, _kbp.y, _kbp.z); }
+    else if (npBallSettled()) {
+      if (match.ph === "play" && hv.distanceTo(ball.v) > 14 && nowS() - me.lastHitSnd > 0.3) { sfx.hit(hv.distanceTo(ball.v) * 0.7); ballFlash(0xffffff); }
+      moveBallTo(hp, hv);
+      if (okArr(g.b, 9)) ball.w.set(g.b[6], g.b[7], g.b[8]).clampLength(0, BALL_WMAX);
+    }`,
+    after: `    const age = clamp((performance.now() - (hostSnapT || performance.now())) / 1000 - frameDt, 0, 0.25);
+    if (match.ph === "countdown" || match.ph === "lobby") {
+      kickBallPos(_kbp); resetBallAt(_kbp.x, _kbp.y, _kbp.z);
+    } else if (match.k !== me.kick) {
+      const b = predictHostBall(g.b, age);
+      resetBallAt(b.p.x, b.p.y, b.p.z);
+      ball.v.copy(b.v); ball.w.copy(b.w);
+    } else if (npBallSettled()) {
+      const waitingForTouch = !g.kt && ball.duel?.hit && nowS() < ball.duel.until;
+      if (!waitingForTouch) {
+        const b = predictHostBall(g.b, age);
+        if (match.ph === "play" && b.v.distanceTo(ball.v) > 14 && nowS() - me.lastHitSnd > 0.3) { sfx.hit(b.v.distanceTo(ball.v) * 0.7); ballFlash(0xffffff); }
+        moveBallTo(b.p, b.v);
+        ball.w.copy(b.w);
+      }
+    }`
+  },
+  // Release both sides of an online kickoff on the host's countdown deadline.
+  {
+    before: 'function netPre(now) {',
+    after: `// The two players ping the same relay. Half of each round trip estimates
+// sender-to-relay-to-receiver travel. snapTime also accounts for jitter.
+function relayPing() {
+  const ms = game?.connectionInfo?.()?.pingMs;
+  return fin(ms) ? clamp(Math.round(ms), 0, 320) : 0;
+}
+function arrivalMs(received) {
+  return performance.now() - (fin(received) ? clamp(Date.now() - received, 0, 200) : 0);
+}
+function travelMs(pr, measured) {
+  const ping = fin(pr.ping) ? (relayPing() + pr.ping) / 2 : 0;
+  // The socket ping may not have arrived yet or may predate a reconnect.
+  const best = fin(measured) && (!ping || Math.abs(measured - ping) > 16) ? measured : ping;
+  return clamp(best, 0, 160);
+}
+function trackTrip(r, pr, received) {
+  if (match.ph !== "countdown" || !fin(pr.echo)) return;
+  // echo is in the host's clock, including the guest's wait before sending.
+  const leg = (arrivalMs(received) - pr.echo) / 2;
+  if (leg < 0 || leg > 500) return;
+  if (r.tripKick !== match.k || r.tripGame !== match.mid) {
+    r.tripKick = match.k; r.tripGame = match.mid; r.trip = null;
+  }
+  r.trip = r.trip == null ? leg : Math.min(leg, r.trip + 0.01 * (leg - r.trip));
+}
+function netPre(now, frameDt = 0) {`
+  },
+  {
+    before: 'netPre(now); simulate(dt, now); netSend(dt);',
+    after: 'netPre(now, dt); simulate(dt, now); netSend(dt);'
+  },
+  {
+    before: `    if (g && g !== lastG) { lastG = g; hostSnapT = snapTime(hostClock, h.presence.ts); applyHostState(g); }`,
+    after: `    if (g && g !== lastG) {
+      lastG = g;
+      if (hostClock.peer !== h.peer) {
+        hostClock.off = hostClock.trip = hostClock.echo = null;
+        hostClock.peer = h.peer;
+      }
+      if (g.ph === "countdown" && fin(h.presence.ts)) {
+        hostClock.echo = h.presence.ts - arrivalMs(h.updatedAt);
+        const trip = g.trips?.[myPeerId()];
+        hostClock.trip = fin(trip) ? trip : null;
+      }
+      hostSnapT = snapTime(hostClock, h.presence.ts, h.updatedAt) - travelMs(h.presence, hostClock.trip);
+      hostClock.frameDt = frameDt;
+      applyHostState(g);
+    }`
+  },
+  {
+    before: '      r.raw = pr.c; r.t = now;',
+    after: `      r.raw = pr.c; r.t = now;
+      if (isAuthority) trackTrip(r, pr, p.updatedAt);
+      r.lagMs = travelMs(pr, isAuthority ? r.trip : p.peer === hostPeer?.peer ? hostClock.trip : null);
+      r.sentMs = snapTime(r, pr.ts, p.updatedAt);`
+  },
+  {
+    before: 'function applyHostState(g) {',
+    after: `function applyHostState(g) {
+  const frameDt = hostClock.frameDt || 0;
+  if (g.ph === "countdown" && fin(g.pt)) {
+    // Don't freeze a player again on a final in-flight countdown packet.
+    if (match.ph === "play" && match.k === g.k && match.mid === g.mid) return;
+    hostClock.start = hostSnapT + 1000 * clamp(g.pt, 0, 10);
+  } else if (g.ph === "play" && !g.kt && match.ph === "countdown" && g.k === match.k &&
+             g.mid === match.mid && hostClock.start >= performance.now() - frameDt * 1000 - 1) {
+    // GO arrived inside this frame. Don't give a low-refresh client the whole
+    // preceding frame of driving time before the countdown ended.
+    hostClock.start = performance.now();
+    return;
+  }`
+  },
+  {
+    before: `  sendT -= dt; if (sendT > 0) return; sendT = window.npRoomMode === "server" ? 1 / 20 : 1 / 30;   // (fewer messages on your own server: its free plan counts them)`,
+    after: `  const period = window.npRoomMode === "server" ? 1 / 20 : 1 / 30;
+  sendT -= dt;
+  if (sendT > 1e-6) return;
+  sendT = period + clamp(sendT, -period / 2, 0);`
+  },
+  {
+    before: `sk: me.sk === match.k ? match.k : null, ui: myUid(), t: beat, ts: Math.round(performance.now())`,
+    after: `sk: me.sk === match.k ? match.k : null, ui: myUid(), t: beat, ping: relayPing(), ts: Math.round(performance.now())`
+  },
+  {
+    before: 'ph: match.ph, pt: r2(match.pt), k: match.k',
+    after: 'ph: match.ph, pt: Math.round(match.pt * 1000) / 1000, k: match.k'
+  },
+  {
+    before: '  if (isAuthority) authorityMatch(dt);',
+    after: `  if (isAuthority) authorityMatch(dt);
+  else if (mode === "online" && match.ph === "countdown" && (lastG?.ph === "countdown" || lastG?.ph === "play") &&
+           lastG.k === match.k && fin(hostClock.start)) {
+    // Like the host, release the controls after this frame, even between snapshots.
+    match.pt = Math.max(0, (hostClock.start - performance.now()) / 1000);
+    if (match.pt <= 0.001) { match.pt = 0; match.ph = "play"; }
+  }`
+  },
+  // Use arrival time and tolerate rounding at zero on slower displays.
+  {
+    before: `function snapTime(r, ts) {
+  const nowMs = performance.now();`,
+    after: `function snapTime(r, ts, received) {
+  // updatedAt is stamped locally in the socket callback. Exclude the time
+  // the packet spent waiting for the next rendered frame.
+  const nowMs = arrivalMs(received);`
+  },
+  {
+    before: 'pushSnap(r, snapTime(r, pr.ts), r.tp, r.tq, r.tv);',
+    after: 'pushSnap(r, r.sentMs, r.tp, r.tq, r.tv);'
+  },
+  {
+    before: `if (match.pt <= 0 || freePlay) { match.ph = "play"; match.pt = 0; }`,
+    after: `if (match.pt <= 1e-6 || freePlay) { match.ph = "play"; match.pt = 0; }`
+  },
+  // Keep camera, chat, board and driving controls out of menus and rebind dialogs.
+  {
+    before: `  keys.add(e.code);
+  if (inMatchView() && (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code) || ACTIONS.some(a => keyIs(a[0], e.code)))) e.preventDefault();`,
+    after: `  const playing = activeMatchControls();
+  if (playing) keys.add(e.code);
+  if (playing && (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code) || ACTIONS.some(a => keyIs(a[0], e.code)))) e.preventDefault();`
+  },
+  {
+    before: `  if (keyIs("cam", e.code) && inMatchView()) toggleBallCam();
+  if (keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }
+  if (keyIs("mute", e.code)) toggleSound();
+  if (keyIs("board", e.code)) boardHeld = true;`,
+    after: `  if (playing && keyIs("cam", e.code)) toggleBallCam();
+  if (playing && keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }
+  if (keyIs("mute", e.code)) toggleSound();
+  if (playing && keyIs("board", e.code)) boardHeld = true;`
+  },
+  {
+    before: `  if (e.code === "KeyR" && freePlay && mode === "offline" && inMatchView() && !ACTIONS.some(a => keyIs(a[0], "KeyR"))) freePlayBall();`,
+    after: `  if (e.code === "KeyR" && freePlay && mode === "offline" && !ACTIONS.some(a => keyIs(a[0], "KeyR"))) {
+    if (screen === "pause" && paused && $("confirm").hidden) $("pReset").click();
+    else if (playing) freePlayBall();
+    return;
+  }
+  if (!playing) return;`
+  },
+  {
+    before: '    if (down && !keys.has(c) && onStage) {',
+    after: `    if (down && !keys.has(c) && onStage && activeMatchControls()) {`
+  },
+  {
+    before: `  const live = screen !== "settings" && !rebind, e = padEdge;
+  const cam = bt(B.cam.p), board = bt(B.board.p), mute = bt(B.mute.p), dp = DPAD.map(bt);
+  if (cam && !e.cam && inMatchView() && live) toggleBallCam();
+  if (board !== e.board) boardHeld = board;
+  if (mute && !e.mute && live) toggleSound();
+  if (inMatchView() && live) dp.forEach((d, k) => { if (d && !e.dp[k] && !ACTIONS.some(a => B[a[0]].p === DPAD[k])) chatPress(k); });`,
+    after: `  const live = !rebind && activeMatchControls(), e = padEdge;
+  const cam = bt(B.cam.p), board = bt(B.board.p), mute = bt(B.mute.p), dp = DPAD.map(bt);
+  if (cam && !e.cam && live) toggleBallCam();
+  if (board !== e.board) boardHeld = live && board;
+  if (mute && !e.mute && screen !== "settings" && !rebind) toggleSound();
+  if (live && !spec) dp.forEach((d, k) => { if (d && !e.dp[k] && !ACTIONS.some(a => B[a[0]].p === DPAD[k])) chatPress(k); });`
+  },
+  {
+    before: `  if (rear !== rearView) { rearView = rear; camBlend = Math.max(camBlend, 0.5); }`,
+    after: `  if (!live) rear = false;
+  if (rear !== rearView) { rearView = rear; camBlend = Math.max(camBlend, 0.5); }`
+  },
+  {
+    before: `function inMatchView() { return mode !== "menu" && inGamePhase(match.ph); }`,
+    after: `function inMatchView() { return mode !== "menu" && inGamePhase(match.ph); }
+function activeMatchControls() { return inMatchView() && !paused && $("menu").hidden && $("confirm").hidden; }`
+  },
+  {
+    before: '  if (paused) showScreen("pause");',
+    after: `  if (paused) { keys.clear(); boardHeld = false; jpLatch = false; showScreen("pause"); }`
+  },
+  // Reset training shots and free play at the correct height and cancel superseded results.
+  {
+    before: '  const T = training, sh = T.pk.shots[T.i];',
+    after: `  setBallRules();
+  const T = training, sh = T.pk.shots[T.i];
+  clearTimeout(T.resultsTimer);
+  ball.stick = null; ball.frz = 0; ball.duel = null;
+  BP.dirty = true; jpLatch = false;`
+  },
+  {
+    before: `  const bx = sh.ball[0], by = Math.max(BR, sh.ball[1]), bz = sh.ball[2], [cx, cz] = sh.car;`,
+    after: `  const bx = sh.ball[0], by = Math.max(BR + BALL_MARGIN, sh.ball[1]), bz = sh.ball[2], [cx, cz] = sh.car;`
+  },
+  {
+    before: `  const b = { p: new V3(sh.ball[0], Math.max(BR, sh.ball[1]), sh.ball[2]), v: new V3(T.bv[0], T.bv[1], T.bv[2]), w: new V3() }, keep = bounceImpact, pts = [b.p.clone()];`,
+    after: `  const b = { p: new V3(sh.ball[0], Math.max(BR + BALL_MARGIN, sh.ball[1]), sh.ball[2]), v: new V3(T.bv[0], T.bv[1], T.bv[2]), w: new V3() }, keep = bounceImpact, pts = [b.p.clone()];`
+  },
+  {
+    before: `    const sh = T.pk.shots[T.i]; ball.p.set(sh.ball[0], Math.max(BR, sh.ball[1]), sh.ball[2]); ball.v.set(0, 0, 0); ball.w.set(0, 0, 0);`,
+    after: `    const sh = T.pk.shots[T.i]; ball.p.set(sh.ball[0], Math.max(BR + BALL_MARGIN, sh.ball[1]), sh.ball[2]); ball.v.set(0, 0, 0); ball.w.set(0, 0, 0);`
+  },
+  {
+    before: `    setTimeout(() => { if (training === T) showTrainingResults(res); }, 1600);`,
+    after: `    T.resultsTimer = setTimeout(() => { if (training === T && T.over) showTrainingResults(res); }, 1600);`
+  },
+  {
+    before: `    if (T.cd <= 0) { match.ph = "play"; ball.v.set(T.bv[0], T.bv[1], T.bv[2]); }`,
+    after: `    if (T.cd <= 1e-6) { T.cd = 0; match.pt = 0; match.ph = "play"; ball.v.set(T.bv[0], T.bv[1], T.bv[2]); }`
+  },
+  {
+    before: `  const scored = Math.abs(ball.p.z) > L + 4.25 * UU + BR ? (ball.p.z > 0 ? 0 : 1) : -1;`,
+    after: '  const scored = scoringTeam(ball);'
+  },
+  {
+    before: `  for (let k = 1; k <= 240; k++) { stepBall(b, STEP); if (k % 4 === 0) pts.push(b.p.clone()); if (Math.abs(b.p.z) > L + 2) break; if (k > 30 && b.v.lengthSq() < 4) break; if (b.p.distanceTo(me.car.p) < 7) break; }`,
+    after: `  for (let k = 1; k <= 240; k++) { stepBall(b, STEP); if (k % 4 === 0) pts.push(b.p.clone()); if (scoringTeam(b) >= 0) break; if (k > 30 && b.v.lengthSq() < 4) break; if (b.p.distanceTo(me.car.p) < 7) break; }`
+  },
+  {
+    before: `  const c = me.car;
+  _f.set(0, 0, 1).applyQuaternion(c.q).setY(0); if (_f.lengthSq() < 0.01) _f.set(0, 0, 1); _f.normalize();`,
+    after: `  if (match.ph === "goal" || match.ph === "replay") {
+    match.k++; match.ph = "play"; match.pt = 0; match.kt = 0;
+    me.kick = match.k; kickoffReset();
+  }
+  BP.dirty = true;
+  ball.floorT = -9; ball.hoop = -1; ball.hsT = -1; ball.stick = null; ball.frz = 0;
+  const c = me.car;
+  _f.set(0, 0, 1).applyQuaternion(c.q).setY(0); if (_f.lengthSq() < 0.01) _f.set(0, 0, 1); _f.normalize();`
+  },
+  {
+    before: `  ball.pp.copy(ball.p); ball.off.set(0, 0, 0); ball.w.set(0, 0, 0);`,
+    after: `  ball.pp.copy(ball.p); ball.rp.copy(ball.p); ball.off.set(0, 0, 0); ball.w.set(0, 0, 0);`
+  },
+  // Keep secondary colours and 180-degree rotations in old and new replay clips.
+  {
+    before: `okPaint(c.paint), okFinish(c.finish), okTop(c.topper), okAnt(c.antenna)]);`,
+    after: `okPaint(c.paint), okFinish(c.finish), okTop(c.topper), okAnt(c.antenna), okPaint(c.paint2)]);`
+  },
+  {
+    before: 'paint: okPaint(m[7]), finish: okFinish(m[8]),',
+    after: `paint: okPaint(m[7]), paint2: okPaint(m[11]), finish: okFinish(m[8]),`
+  },
+  {
+    before: 'n(a[7]) || 1).normalize()',
+    after: 'n(a[7])).normalize()'
+  },
+  {
+    before: 'n(c[7]) || 1).normalize()',
+    after: 'n(c[7])).normalize()'
+  },
+  {
+    before: 'e.wheel = c.wheel; e.paint = c.paint; e.finish = c.finish;',
+    after: `e.wheel = c.wheel; e.paint = c.paint; e.paint2 = c.paint2; e.finish = c.finish;`
+  },
+  {
+    before: `paint: me.paint, finish: me.finish, topper: me.topper, antenna: me.antenna, label: null, p: me.car.rp`,
+    after: `paint: me.paint, paint2: me.paint2, finish: me.finish, topper: me.topper, antenna: me.antenna, label: null, p: me.car.rp`
+  },
+  {
+    before: `    if (match.ph !== "play" || now - this.lastRec < 1 / 30) return;`,
+    after: `    if ((paused && mode !== "online") || match.ph !== "play" || now - this.lastRec < 1 / 30) return;`
+  },
+  // Keep the kickoff clock usable before the first socket ping or after a reconnect.
+  {
+    before: `  } else patch.g = null;
+  game.presence(patch).catch(() => {});`,
+    after: `    // Only exchange timing samples during the countdown, in existing packets.
+    if (match.ph === "countdown") {
+      patch.g.trips = {};
+      for (const r of remotes.values()) {
+        if (r.tripGame === match.mid && r.tripKick === match.k && fin(r.trip)) patch.g.trips[r.key] = Math.round(r.trip);
+      }
+    }
+  } else {
+    patch.g = null;
+    const current = match.ph === "countdown" && lastG?.ph === "countdown" && lastG.k === match.k && lastG.mid === match.mid;
+    patch.echo = current && fin(hostClock.echo) ? Math.round(patch.ts + hostClock.echo) : null;
+  }
+  game.presence(patch).catch(() => {});`
+  },
+  // Shade the ball in its existing draw call and make its rotation easier to follow.
+  {
+    before: `  const P = (1 + Math.sqrt(5)) / 2;
+  sh.uniforms.uC = { value: [[0, 1, P], [0, -1, P], [0, 1, -P], [0, -1, -P], [1, P, 0], [-1, P, 0], [1, -P, 0], [-1, -P, 0], [P, 0, 1], [-P, 0, 1], [P, 0, -1], [-P, 0, -1]].map(v => new THREE.Vector3(...v).normalize()) };`,
+    after: ''
+  },
+  {
+    before: 'uniform vec3 uC[12];\\nfloat ballSeam',
+    after: 'float ballSeam'
+  },
+  {
+    before: `    vec3 n = normalize(vObjN);
+    float c1 = -2.0, c2 = -2.0; int k1 = 0;
+    for (int i = 0; i < 12; i++) { float d = dot(n, uC[i]); if (d > c1) { c2 = c1; c1 = d; k1 = i; } else if (d > c2) { c2 = d; } }
+    float a1 = acos(clamp(c1, -1.0, 1.0)), e = acos(clamp(c2, -1.0, 1.0)) - a1;   // e: angular distance to the seam
+    ballSeam = 1.0 - smoothstep(0.07, 0.09, e);
+    vec3 q = n * 34.0;
+    float hx = abs(sin(q.x) * sin(q.y) * sin(q.z));
+    vec3 meshCol = mix(vec3(0.025, 0.028, 0.035), vec3(0.16, 0.17, 0.2), smoothstep(0.06, 0.3, hx));
+    vec3 panelCol = mix(vec3(0.3, 0.32, 0.36), vec3(0.72, 0.74, 0.78), smoothstep(0.09, 0.42, e));
+    panelCol *= 1.0 - 0.6 * (1.0 - smoothstep(0.09, 0.11, e));
+    ballRing = mod(float(k1), 3.0) < 0.5 ? smoothstep(0.05, 0.06, a1) - smoothstep(0.075, 0.085, a1) : 0.0;
+    diffuseColor.rgb = mix(mix(panelCol, meshCol, ballSeam), vec3(0.95), ballRing);`,
+    after: ballSurface.trimEnd()
+  },
+  {
+    before: 'roughnessFactor = mix(0.32, 0.85, ballSeam);',
+    after: 'roughnessFactor = mix(0.30, 0.84, ballSeam);'
+  },
+  {
+    before: 'totalEmissiveRadiance += vec3(0.7, 0.9, 1.0) * ballRing * 1.2;',
+    after: `totalEmissiveRadiance += vec3(0.20, 0.80, 1.0) * ballRing * 1.35;`
+  },
+  // Bake light into cached bodies, articulate steering and use a simpler distant wheel.
+  {
+    before: `    black: [0x0b0c0f, 0.3, 0.3], plastic: [0x17181b, 0.72, 0.05], rubber: [0x141517, 0.9, 0], sidewall: [0x1d1e21, 0.8, 0],
+    liner: [0x08090a, 0.96, 0], soot: [0x050505, 1, 0], carbon: [0x15171a, 0.2, 0.45],
+    chrome: [0xf2f5f9, 0.07, 1], silver: [0xc7cdd5, 0.24, 0.95], gun: [0x41454c, 0.3, 0.9], darkchrome: [0x2a2d33, 0.13, 1],
+    gold: [0xe4b04c, 0.2, 1], bronze: [0xb8743f, 0.28, 1], alu: [0xa9b0b9, 0.38, 1], disc: [0x7d8187, 0.42, 0.95], hat: [0x4c4f55, 0.5, 0.8],`,
+    after: `    black: [0x171c24, 0.32, 0.24], plastic: [0x232936, 0.58, 0.06], rubber: [0x191b20, 0.86, 0], sidewall: [0x292b31, 0.69, 0],
+    liner: [0x0e1015, 0.96, 0], soot: [0x07090b, 1, 0], carbon: [0x222b34, 0.26, 0.36],
+    chrome: [0xf2f5f9, 0.1, 0.93], silver: [0xc7cdd5, 0.24, 0.76], gun: [0x545f6f, 0.32, 0.64], darkchrome: [0x364252, 0.18, 0.76],
+    gold: [0xe4b04c, 0.2, 0.85], bronze: [0xb8743f, 0.28, 0.85], alu: [0xb5c0d0, 0.35, 0.76], disc: [0x858b96, 0.48, 0.72], hat: [0x545d6b, 0.5, 0.7],`
+  },
+  {
+    before: `      glass: new THREE.MeshPhysicalMaterial({ color: 0x0a1018, roughness: 0.05, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env, envMapIntensity: 1.25 }),`,
+    after: `      glass: new THREE.MeshPhysicalMaterial({ color: 0x294259, vertexColors: true, roughness: 0.09, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.03, envMap: env, envMapIntensity: 1.25 }),`
+  },
+  {
+    before: `    const base = { roughness: 0.4, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 0.9 };`,
+    after: `    const base = { roughness: 0.3, metalness: 0.28, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 0.9 };`
+  },
+  {
+    before: `    m = new THREE.MeshPhysicalMaterial(Object.assign({ map: t.map, envMap: M.env, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }, finishProps(f, M)));`,
+    after: `    m = new THREE.MeshPhysicalMaterial(Object.assign({ map: t.map, vertexColors: true, envMap: M.env, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }, finishProps(f, M)));`
+  },
+  {
+    before: '  function wheelGeo(r, w, kind, rim, team) {',
+    after: carDetails + "\n  function wheelGeo(r, w, kind, rim, team) {"
+  },
+  {
+    before: `    // caliper: a curved block over the disc edge at the upper rear`,
+    after: `    hubHardware(xh, rh, rr, xl, add);
+    // caliper: a curved block over the disc edge at the upper rear`
+  },
+  {
+    before: '    return { spin: merge(spin), cal: merge(cal) };',
+    after: `    return { spin: merge(spin), cal: merge(cal), far: distantWheel(r, w, rr, o, team) };`
+  },
+  {
+    before: '    BODY_CACHE.set(key, d);',
+    after: `    shadePanels(d.geos.paint, false);
+    shadePanels(d.geos.glass, true);
+    BODY_CACHE.set(key, d);`
+  },
+  {
+    before: '      spin.userData = { r: W.r, front, pivot };',
+    after: `      spin.userData = { r: W.r, front, pivot, tyre: wm, caliper: cm, near: wg.spin, far: wg.far };`
+  },
+  {
+    before: 'w.spin.dispose(); w.cal.dispose();',
+    after: 'w.spin.dispose(); w.cal.dispose(); w.far.dispose();'
+  },
+  {
+    before: `        k.add(k.xf(k.box(0.2, 0.035, 0.02), [s * 0.64, 0.335, -0.957]), "tail");
+        k.add(k.xf(k.box(0.1, 0.03, 0.02), [s * 0.3, 0.33, -0.935]), "tail");`,
+    after: `        // Recessed light pods with three red segments behind a chrome brow.
+        k.add(k.xf(k.box(0.24, 0.084, 0.058), [s * 0.635, 0.33, -0.953]), "gun");
+        k.add(k.xf(k.box(0.216, 0.06, 0.012), [s * 0.635, 0.33, -0.984]), "tailLens");
+        for (let i = -1; i <= 1; i++) {
+          k.add(k.xf(k.box(0.054, 0.033, 0.014), [s * 0.635 + i * 0.068, 0.33, -0.991]), "tail");
+        }
+        k.add(k.xf(k.box(0.22, 0.012, 0.018), [s * 0.635, 0.364, -0.982]), "silver");
+        k.add(k.xf(k.box(0.12, 0.04, 0.032), [s * 0.3, 0.33, -0.94]), "tail");`
+  },
+  {
+    before: `      k.exhaust({ x: 0.09, y: 0.02, z: -0.95, r: 0.038, len: 0.16, mirror: true });`,
+    after: `      k.exhaust({ x: 0.105, y: 0.035, z: -0.96, r: 0.058, len: 0.18, mirror: true });
+      for (let i = 0; i < 3; i++) k.add(k.xf(k.box(0.47, 0.012, 0.05), [0, 0.16 + i * 0.041, -0.944], [-0.25, 0, 0]), "gun");
+      for (const s of [-1, 1]) {
+        // Heat shields and floor runners are visible during aerials.
+        k.bar([s * 0.26, -0.157, -0.85], [s * 0.26, -0.158, 0.85], 0.023, "gun");
+        k.add(k.xf(k.box(0.09, 0.035, 0.28), [s * 0.112, -0.164, -0.66]), "alu");
+        for (let i = 0; i < 3; i++) {
+          const z = 0.82 + 0.115 * i;
+          k.vent(B, { proj: "top", mirror: false, pts: [[s * 0.088, z, 0.012], [s * 0.22, z, 0.012],
+            [s * 0.209, z + 0.062, 0.012], [s * 0.09, z + 0.062, 0.012]] });
+        }
+        k.bar([s * 0.44, 0.41, 0.37], [s * 0.578, 0.505, 0.34], 0.018, "gun");
+        k.add(k.xf(k.cyl(0.064, 0.075, 0.073, 8), [s * 0.605, 0.512, 0.34],
+          [Math.PI / 2, s * 0.24, 0], [1.12, 1, 0.64]), "carbon");
+        k.add(k.xf(k.box(0.124, 0.065, 0.012), [s * 0.602, 0.512, 0.302], [0, s * 0.24, 0]), "silver");
+        for (let j = 0; j < 3; j++) {
+          k.add(k.xf(k.box(0.16, 0.026, 0.045), [s * 0.135, -0.164, 0.03 + j * 0.125], [0, s * 0.32, 0]), "gun");
+        }
+      }`
+  },
+  {
+    before: `    let yawRate = inp.steer * lerpTable(STEER_CURVE, Math.abs(s0)) * s0;`,
+    after: `    c.steerAngle = -inp.steer * lerpTable(STEER_ANGLE, Math.abs(s0));
+    let yawRate = inp.steer * lerpTable(STEER_CURVE, Math.abs(s0)) * s0;`
+  },
+  {
+    before: `  v.spin += spd * dt / (v.wr || 0.3);
+  for (const w of v.wheels) w.rotation.x = v.spin;`,
+    after: `  const travel = paused && mode !== "online" ? 0 : spd * dt;
+  const low = settings.quality === 0 || (settings.quality === 3 && perfLite);
+  const range2 = camera.position.distanceToSquared(c.p);
+  const far = low && c.k !== "me" && range2 > (v.distant ? 18 * 18 : 22 * 22);
+  // When Auto has already reduced resolution, skip subpixel accessories.
+  const light = low && (settings.quality === 0 || autoScale < 0.75);
+  const extras = !light || c.k === "me" || range2 < 32 * 32;
+  if (v.att) {
+    if (v.att.antenna) v.att.antenna.g.visible = extras;
+    if (v.att.topper) v.att.topper.g.visible = extras;
+    if (extras) swayCar(v, c.v, c.q, paused ? 0 : dt);
+  }
+  const wheels = v.wheels;
+  const d0 = wheels[0]?.userData;
+  if (wheels.axles && d0?.tyre?.visible && !!v.distant !== far) {
+    // Keep independent rim colours. Special bodies hide their original wheels.
+    if (far) {
+      const axles = wheels.axles;
+      axles.material = d0.tyre.material;
+      d0.pivot.parent.add(axles);
+      for (const w of wheels) axles.parent.remove(w.userData.pivot);
+    } else {
+      const axles = wheels.axles;
+      for (const w of wheels) axles.parent.add(w.userData.pivot);
+      axles.parent.remove(axles);
+    }
+    v.distant = far;
+  }
+  if (!v.distant) {
+    const car = c.k === "me" && !viewer && !replay.active ? me.car : null;
+    const steer = car?.ground ? car.steerAngle || 0 : 0;
+    for (const w of wheels) {
+      const d = w.userData;
+      w.rotation.x += travel / (d.r || v.wr || 0.3);
+      if (d.front && d.pivot) d.pivot.rotation.y += (steer - d.pivot.rotation.y) * Math.min(1, 18 * dt);
+    }
+  }`
+  },
+  {
+    before: `      m.envMapIntensity *= m.metalnessMap ? 0.8 : 0.45;
+      if (m.clearcoat) m.clearcoat *= 0.5;`,
+    after: `      const studio = m.envMapIntensity;
+      m.envMapIntensity *= m.metalnessMap ? 0.84 : 0.68;
+      if (m.clearcoat) m.clearcoat *= 0.72;
+      m.userData.npTone = { env: m.envMapIntensity, cc: m.clearcoat || 0, full: studio };`
+  },
+  // A last-second equalizer starts overtime on the next kickoff, with the clock held until contact.
+  {
+    before: '    if (match.ot) match.tl += dt;',
+    after: '    if (match.ot) { if (match.kt) match.tl += dt; }'
+  },
+  {
+    before: `      else { match.k++; match.ph = "countdown"; match.pt = 3; match.kt = 0; }`,
+    after: `      else {
+        if (match.tl <= 0 && match.s[0] === match.s[1]) match.ot = true;
+        match.k++; match.ph = "countdown"; match.pt = 3; match.kt = 0;
+      }`
+  },
+  // Batch distant wheels and static arena meshes while keeping nearby accessories animated.
+  {
+    before: `      g.add(pivot); wheels.push(spin);
+    }`,
+    after: `      g.add(pivot); wheels.push(spin);
+    }
+    wheels.axles = wheelSet(D, wi, wheels);`
+  },
+  {
+    before: 'for (const s of [-1, 1]) for (const y of [GH + 2, H - RC - 2]) {',
+    after: `const fieldStrips = [0, 1].map(i => new THREE.MeshBasicMaterial({ color: TEAM_COL[i] }));
+const goalSurfaces = [];
+for (const s of [-1, 1]) for (const y of [GH + 2, H - RC - 2]) {`
+  },
+  {
+    before: `  const m = new THREE.Mesh(new THREE.BoxGeometry(2 * (W - C) - 2, 0.25, 0.25), new THREE.MeshBasicMaterial({ color: TEAM_COL[s > 0 ? 1 : 0] }));`,
+    after: `  const m = new THREE.Mesh(new THREE.BoxGeometry(2 * (W - C) - 2, 0.25, 0.25), fieldStrips[s > 0 ? 1 : 0]);`
+  },
+  {
+    before: `  const strip = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.6 : len, 0.6, along ? len : 0.6), along ? stripMat : new THREE.MeshBasicMaterial({ color: TEAM_COL[s > 0 ? 1 : 0] }));`,
+    after: `  const strip = new THREE.Mesh(new THREE.BoxGeometry(along ? 0.6 : len, 0.6, along ? len : 0.6), along ? stripMat : fieldStrips[s > 0 ? 1 : 0]);`
+  },
+  {
+    before: `  const seamM = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });`,
+    after: `  const seamM = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
+  goalSurfaces.push(back, netMat, seamM);`
+  },
+  {
+    before: `mergeStatic([padBaseMat, rimMat, seamMat, lampMat, standMat, adMat, roofMat, wallMat, rampMat, stripMat]);`,
+    after: `mergeStatic([padBaseMat, rimMat, seamMat, lampMat, standMat, adMat, roofMat, wallMat, rampMat, stripMat, ...fieldStrips, ...goalSurfaces]);
+hoopGroup.traverse(o => { o.updateMatrix(); o.matrixAutoUpdate = false; });`
+  },
+  {
+    before: '  swayCar(v, c.v, c.q, paused ? 0 : dt);',
+    after: ''
+  },
 ];
 
 export function applyGameFixes(html) {
@@ -861,5 +1556,24 @@ export function applyGameFixes(html) {
     }
     html = html.slice(0,index)+after+html.slice(index+before.length);
   }
+  // New gameplay edits have separate anchors. Find each one in the same
+  // source, then assemble the large bundle once, in document order.
+  const edits = matchPatches.map(({ before, after }) => {
+    const start = html.indexOf(before);
+    const end = start + before.length;
+    if (start < 0 || html.indexOf(before, end) !== -1) {
+      throw new Error('Expected one game anchor for ' + before.slice(0, 90));
+    }
+    return { start, end, after };
+  }).sort((a, b) => a.start - b.start);
+  const parts = [];
+  let cursor = 0;
+  for (const { start, end, after } of edits) {
+    if (start < cursor) throw new Error('Overlapping game-shell compatibility changes');
+    parts.push(html.slice(cursor, start), after);
+    cursor = end;
+  }
+  parts.push(html.slice(cursor));
+  html = parts.join('');
   return html.replace("/* NP_DRIVING_UPDATES */", () => drivingUpdates).replace("/* NP_GRAPHICS */", () => graphics).replace("/* NP_SECURE_PROGRESS */", () => secureProgress).replace("/* NP_PLAYER_FEATURES */", () => playerFeatures).replace("/* NP_GAME_POLISH */", () => gamePolish).replace("/* NP_MATCH_EXPERIENCE */", () => matchExperience).replace("/* NP_PHONE_CONTROLS */", () => phoneControls).replace("/* NP_TOUCH_INPUT */", () => touchInput).replace("/* NP_CLAN_EMBLEMS */", () => clanEmblems).replace("/* NP_MOBILE_MENUS */", () => mobileMenus).replace("/* NP_INVITE_ALERTS */", () => inviteAlerts).replace("/* NP_SEASON_UPDATE */", () => [seasonUpdate, seasonRewards, seasonTools, snowdrift, margay, paintsUi, adminMmr, adminRestore, saveWarning, menuMusic, moderationScript, moderationUi, privateMessages, menuLayout, blastzonePromo, shopCatalogScript, shopUi, "/* NP2D-START (website only: the CrazyGames build removes this block) */", gameAds, gameHub, sideswipe, sideswipeMenu, "/* NP2D-END */"].join("\n"));
 }

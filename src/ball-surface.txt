@@ -1,0 +1,33 @@
+// The twelve panels occur in opposite pairs. Fold into one octant and
+    // find the closest two directions without a uniform array or inverse trig.
+    vec3 n = abs(normalize(vObjN));
+    vec3 a = n * 0.5257311, b = n.yzx * 0.8506508;
+    vec3 d = a + b, opposite = abs(a - b);
+    float hi = max(d.x, d.y);
+    float nearest = max(hi, d.z);
+    float second = max(min(hi, d.z), min(d.x, d.y));
+    second = max(second, max(opposite.x, max(opposite.y, opposite.z)));
+
+    // Rubber channel, recessed gasket and bright rolled edge. Filtering in
+    // screen space keeps the narrow edge quiet on distant, spinning shots.
+    float seam = nearest - second;
+    float px = clamp(0.6 * fwidth(seam), 0.002, 0.065);
+    ballSeam = 1.0 - smoothstep(0.034 - px, 0.034 + px, seam);
+    float rim = smoothstep(0.043 - px, 0.043 + px, seam)
+              - smoothstep(0.058 - px, 0.058 + px, seam);
+    float inset = smoothstep(0.027, 0.15, seam);
+    vec3 panel = mix(vec3(0.18, 0.21, 0.26), vec3(0.77, 0.81, 0.87), inset);
+    panel *= 1.0 - 0.10 * step(hi, d.z);
+    panel += vec3(0.54, 0.58, 0.62) * rim;
+    vec3 rubber = mix(vec3(0.022, 0.032, 0.052), vec3(0.11, 0.14, 0.18),
+                      1.0 - smoothstep(0.0, 0.024, seam));
+
+    // Four inset indicator rings make backspin and sidespin visible.
+    float radius2 = max(0.0, 2.0 * (1.0 - nearest));
+    float aa = clamp(fwidth(radius2) * 0.55, 0.0005, 0.012);
+    float marked = step(max(d.x, d.z), d.y);
+    float socket = marked * (1.0 - smoothstep(0.020 - aa, 0.020 + aa, radius2));
+    ballRing = marked * (smoothstep(0.004 - aa, 0.004 + aa, radius2)
+                       - smoothstep(0.011 - aa, 0.011 + aa, radius2));
+    vec3 hub = mix(vec3(0.023, 0.041, 0.067), vec3(0.42, 0.88, 1.0), ballRing);
+    diffuseColor.rgb = mix(mix(panel, rubber, ballSeam), hub, socket);

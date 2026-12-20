@@ -1,0 +1,71 @@
+// Baked once per cached shell. The window tint and lower body falloff are
+// vertex colours, so the decal and finish still come from the selected paint.
+function shadePanels(geo, glass) {
+  if (!geo) return;
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  const tint = new Uint8Array(3 * p.count);
+  const lo = geo.boundingBox.min.y;
+  const dy = Math.max(geo.boundingBox.max.y - lo, 0.001);
+  for (let i = 0; i < p.count; i++) {
+    const height = (p.getY(i) - lo) / dy;
+    const up = n.getY(i);
+    const sky = clamp(0.55 * height + 0.38 * up + 0.24, 0, 1);
+    if (glass) {
+      tint[3 * i] = 55 + 150 * sky;
+      tint[3 * i + 1] = 61 + 174 * sky;
+      tint[3 * i + 2] = 80 + 175 * sky;
+    } else {
+      const shade = Math.round(255 * clamp(0.52 + 0.49 * sky + 0.15 * Math.min(0, up), 0.28, 1));
+      tint[3 * i] = shade;
+      tint[3 * i + 1] = shade;
+      tint[3 * i + 2] = Math.min(255, shade + 6);
+    }
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(tint, 3, true));
+}
+
+// Same silhouette and rim colour for wheels smaller than a few pixels.
+// Use one mesh per wheel, omitting the separate call for a hidden caliper.
+function distantWheel(r, w, rr, rim, team) {
+  const parts = [], half = w * 0.5;
+  const add = (geo, cell) => parts.push(setUV(geo, ...cellUV(cell, team)));
+  const band = (path, cell) => add(lathe(path, 12, "x"), cell);
+  band([[0.001, -half], [r * 0.87, -half], [r, -half * 0.65], [r, half * 0.65],
+    [r * 0.87, half], [rr, half]], "rubber");
+  band([[rr, half], [rr * 0.87, half], [rr * 0.82, half * 0.6]], rim.lip || rim.cell || "silver");
+  band([[rr * 0.85, half * 0.59], [0.001, half * 0.59]], "gun");
+  spokes({ n: 5, r0: rr * 0.12, r1: rr * 0.9, w0: rr * 0.29, w1: rr * 0.12,
+    t: 0.01, x0: half * 0.79, x1: half * 0.98, flat: true }, add, rim.cell || "silver");
+  return merge(parts);
+}
+
+// A bright ring at the tyre bead and five recessed fasteners catch the light
+// during a turn. All parts go into the existing atlas batch.
+function hubHardware(xh, rh, rr, xl, add) {
+  add(lathe([[rr + 0.011, xl], [rr + 0.007, xl + 0.004]], 20, "x"), "alu");
+  const bolts = { pos: [], idx: [] };
+  for (let i = 0; i < 5; i++) {
+    const angle = i * 2 * Math.PI / 5;
+    const centre = P3(xh + 0.008, rh * 0.72, angle);
+    const offset = bolts.pos.length / 3;
+    for (let j = 0; j < 6; j++) {
+      const t = angle + j * Math.PI / 3;
+      bolts.pos.push(centre[0], centre[1] + rh * 0.14 * Math.cos(t), centre[2] + rh * 0.14 * Math.sin(t));
+      if (j >= 2) bolts.idx.push(offset, offset + j - 1, offset + j);
+    }
+  }
+  add(mkGeo(bolts.pos, bolts.idx), "chrome");
+}
+
+// At playing distance projected tread is subpixel. Bake all four wheels into
+// a single static mesh with the same mount points, profile and rim material.
+function wheelSet(body, wheel, wheels) {
+  const key = "axles" + wheel;
+  if (!body.geos[key]) {
+    body.geos[key] = merge(wheels.map(w => {
+      const { pivot, far, tyre } = w.userData;
+      return xf(far.clone(), pivot.position.toArray(), null, [tyre.scale.x, 1, 1]);
+    }));
+  }
+  return new THREE.Mesh(body.geos[key], wheels[0].userData.tyre.material);
+}

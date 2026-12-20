@@ -1,0 +1,151 @@
+// Select the collision shape before spawning a ball or advancing an incoming snapshot.
+function setBallRules() {
+  modeFlags(match.mut[6] | 0);
+  gMul = match.mut[2] === 1 ? 0.5 : match.mut[2] === 2 ? 1.75 : 1;
+  const scale = match.mut[3] === 1 ? 1.5 : match.mut[3] === 2 ? 0.75 : 1;
+  BR = snowOn ? PUCK_R : BALL_R * scale;
+}
+
+// A fast graze can cross the edge of a post between two 120 Hz samples. Split
+// travel only near the goal frame or hoop. Gravity and drag still run once.
+function advanceBall(b, dt) {
+  const p = b.p, reach = BR + BALL_MARGIN + Math.abs(b.v.z) * dt;
+  const nearFrame = !hoopsOn && !dropOn && Math.abs(Math.abs(p.z) - L) <= reach;
+  const nearRim = hoopsOn && Math.abs(p.y - HOOP_Y) <= BR + HOOP_T + Math.abs(b.v.y) * dt;
+  let steps = 1;
+  if (nearFrame || nearRim) {
+    steps = clamp(Math.ceil(b.v.length() * dt / (BR * 0.1)), 1, 16);
+  }
+  const step = dt / steps;
+  for (let i = 0; i < steps; i++) {
+    p.addScaledVector(b.v, step);
+    arenaBall(b, BR);
+  }
+}
+
+const contactPlayers = [];
+const beforeHit = { p: new V3(), v: new V3(), w: new V3() };
+const contactPosition = new V3(), contactVelocity = new V3(), contactSpin = new V3();
+
+// For a head-on online kickoff both players can reach the same stationary
+// ball before either receives the other's hit. Use the last car snapshot to
+// resolve that short overlap locally, without moving the remote player's car.
+const driveStraight = { thr: 1, steer: 0, pitch: 0, roll: 0, boost: false, hb: false, jh: false };
+function frontReach(c) {
+  const rise = Math.max(0, BR + BALL_MARGIN - RIDE - c.ho[1] - c.h[1]);
+  return c.ho[2] + c.h[2] + Math.sqrt(Math.max(0, BR * BR - rise * rise));
+}
+function kickoffOpponent(b, players) {
+  if (b.duel) {
+    if (!b.duel.ticks) return null;
+    b.duel.ticks--;
+    stepCar(b.duel.car, driveStraight, STEP, false);
+    return b.duel;
+  }
+  if (match.kt || heatOn || snowOn || dropOn || hoopsOn ||
+      b.v.lengthSq() > 1 || b.p.x ** 2 + b.p.z ** 2 > 0.25) return null;
+  for (const player of players) {
+    const c = player.car;
+    if (c.dead || !c.ground || c.p.x ** 2 + c.p.z ** 2 > 100) continue;
+    const speed = Math.hypot(c.v.x, c.v.z);
+    if (speed < 10 || Math.abs(c.p.x * c.v.z - c.p.z * c.v.x) > 0.8 * speed) continue;
+    const distance = -(c.p.x * c.v.x + c.p.z * c.v.z) / speed;
+    const time = (distance - frontReach(c)) / speed;
+    if (time < -STEP * 2 || time > 0.14) continue;
+    const opponent = approachingCar(player, speed, time);
+    if (opponent) return opponent;
+  }
+  return null;
+}
+function approachingCar(player, speed, time) {
+  const now = nowS(), c = player.car;
+  for (const r of remotes.values()) {
+    const age = now - (r.sentMs == null ? r.t : r.sentMs / 1000) + (r.lagMs || 0) / 1000 - acc;
+    if (r.dead || r.forceDead > now || r.team === player.team || age > 0.22 ||
+        Math.abs(r.tp.y - RIDE) > 0.18 || Math.abs(r.tv.y) > 2) continue;
+    const otherSpeed = Math.hypot(r.tv.x, r.tv.z);
+    if (otherSpeed < 10 || otherSpeed > BMAX + 0.1) continue;
+    const x = r.tv.x / otherSpeed, z = r.tv.z / otherSpeed;
+    if (x * c.v.x + z * c.v.z > -0.94 * speed || Math.abs(r.tp.x * z - r.tp.z * x) > 0.8) continue;
+    const reach = frontReach(CARS[r.body]);
+    const gap = -r.tp.x * x - r.tp.z * z - otherSpeed * age - reach;
+    const otherTime = gap / otherSpeed;
+    const diff = Math.abs(time - otherTime);
+    // Within one slow frame the two noses meet together. A staggered approach
+    // still has to collide with the moving ball to earn a second touch.
+    const tied = diff < 0.04;
+    if (diff > 0.14 || (tied ? time : Math.min(time, otherTime)) > 0 || otherTime < -0.055) continue;
+    const car = makeCar(r.body);
+    const travel = otherSpeed * age + (tied ? gap - speed * time : 0);
+    car.p.set(r.tp.x + x * travel, RIDE, r.tp.z + z * travel);
+    car.q.copy(r.tq);
+    car.v.set(x, 0, z).multiplyScalar(tied && Math.abs(speed - otherSpeed) < 1 ? speed : otherSpeed);
+    car.touchT = now;
+    return { car, key: r.key, team: r.team, name: r.name, ticks: 6 + (tied ? 0 : Math.ceil(diff / STEP)), until: now + 0.4 };
+  }
+  return null;
+}
+
+// Simultaneous challengers all strike the same incoming ball. Accumulate their
+// independent responses, including the recoil on each car. Feeding one response
+// into the next made an even kickoff favour the last car in the update loop.
+function resolveBallContacts(b, players, myId) {
+  let contacts = 0, hits = 0, hardest = -1, striker = null;
+  const reachSq = (BR + 2.5) ** 2; // bounds every body, including its hitbox offset
+  const rival = b === ball && mode === "online" ? kickoffOpponent(b, players) : null;
+  if (rival) b.duel = rival;
+  for (let i = 0; i < players.length + (rival ? 1 : 0); i++) {
+    const local = i < players.length;
+    const player = local ? players[i] : rival;
+    const c = player.car;
+    if (c.dead || c.p.distanceToSquared(b.p) > reachSq || (b.stick && b.stick === (player === me ? myId : player.key))) continue;
+    if (!contacts) {
+      beforeHit.p.copy(b.p); beforeHit.v.copy(b.v); beforeHit.w.copy(b.w);
+      contactPosition.set(0, 0, 0); contactVelocity.set(0, 0, 0); contactSpin.set(0, 0, 0);
+    }
+    const hit = carBall(c, b);
+    if (!hit && b.p.equals(beforeHit.p)) continue;
+    contactPosition.add(b.p);
+    contacts++;
+    if (hit) {
+      const impulse = b.v.distanceToSquared(beforeHit.v);
+      if (!local) rival.hit = true;
+      if ((local || isAuthority) && impulse > hardest) { striker = player; hardest = impulse; }
+      contactVelocity.add(b.v); contactSpin.add(b.w);
+      hits++;
+    }
+    b.p.copy(beforeHit.p); b.v.copy(beforeHit.v); b.w.copy(beforeHit.w);
+  }
+  if (!contacts) return null;
+  b.p.copy(contactPosition).multiplyScalar(1 / contacts);
+  if (hits) {
+    b.v.copy(contactVelocity).multiplyScalar(1 / hits);
+    b.w.copy(contactSpin).multiplyScalar(1 / hits);
+  }
+  // A car can squeeze the ball against the turf or a wall. Resolve that surface
+  // now, before the next car hit, replay sample or outgoing network packet.
+  if (snowOn) stepPuck(b, 0);
+  else arenaBall(b, BR);
+  b.v.clampLength(0, BALL_MAX);
+  b.w.clampLength(0, BALL_WMAX);
+  return striker;
+}
+
+// Project delayed host updates through the same contacts as local play. Only
+// the live ball can damage the floor, trigger a sound, or end a match.
+const hostBall = { p: new V3(), v: new V3(), w: new V3() };
+function predictHostBall(data, age) {
+  const b = hostBall;
+  b.p.fromArray(data);
+  b.v.fromArray(data, 3).clampLength(0, BALL_MAX);
+  if (okArr(data, 9)) b.w.fromArray(data, 6).clampLength(0, BALL_WMAX);
+  else b.w.copy(ball.w);
+  b.hsT = ball.hsT; b.hsS = ball.hsS; b.hoop = -1;
+  if (match.ph !== "play" || (rumbleOn && (ball.stick || ball.frz > 0))) return b;
+  const previousImpact = bounceImpact;
+  for (let left = age; left > 1e-6 && scoringTeam(b) < 0; left -= STEP) {
+    stepBall(b, Math.min(STEP, left));
+  }
+  bounceImpact = previousImpact;
+  return b;
+}

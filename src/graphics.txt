@@ -178,15 +178,12 @@ const NPGraphics = (() => {
     return rt;
   }
 
-  // cars: the flat look toned their studio reflections and clearcoat down (toneCar); High restores most of it
+  // toneCar stores the original reflection strength before tuning each finish.
   function paint(m, on) {
     const u = m.userData;
-    if (u.npTone === undefined) {
-      if (!_toned.has(m)) return;
-      u.npTone = { env: m.envMapIntensity, cc: m.clearcoat || 0, full: m.envMapIntensity / (m.metalnessMap ? 0.8 : 0.45) };
-    }
+    if (!u.npTone) return;
     m.envMapIntensity = on ? u.npTone.full * 0.85 : u.npTone.env;
-    if (u.npTone.cc) m.clearcoat = on ? Math.min(1, u.npTone.cc * 2) : u.npTone.cc;
+    if (u.npTone.cc) m.clearcoat = on ? Math.min(1, u.npTone.cc / 0.72) : u.npTone.cc;
   }
 
   // shadow casters: everything small and solid (cars, ball, wheels, goal and arena details); never the big arena

@@ -58,7 +58,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026122006");
+      response.headers.set("X-Nitropitch-Build", "2026122007");
       return response;
     }
     return env.ASSETS.fetch(req);
