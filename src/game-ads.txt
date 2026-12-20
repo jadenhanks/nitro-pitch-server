@@ -1,6 +1,6 @@
 // ---- Ads (website only) ----
 // Google AdSense, always loaded by /cookie-consent.js (window.NP_ADS = { client, slot }): a bottom-center banner over the menus, a small
-// banner in a corner during a match (desktop), full-screen ads between games and when opening the Item Shop (Google
+// banner at the bottom center during a match (desktop), full-screen ads between games and when opening the Item Shop (Google
 // limits them to about one per 45 s), and in the Item Shop the "watch an ad"
 // ladder (10,000 → 300,000 Nitro Coins, restarts every other day; the server pays it: ad-reward-start / ad-reward).
 (() => {
@@ -10,11 +10,12 @@
   const touchDev = matchMedia("(pointer:coarse)").matches;
   const css = document.createElement("style");
   css.textContent = `
-#npAdBar{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:21;padding:4px;border-radius:8px;background:var(--panel);border:1px solid rgba(150,180,255,.2);box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#npAdBar,#npAdGame{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);}
+#npAdBar{z-index:21;padding:4px;border-radius:8px;background:var(--panel);border:1px solid rgba(150,180,255,.2);box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #npAdBar small,#npAdGame small{position:absolute;top:-8px;left:8px;padding:0 4px;border-radius:4px;background:#090f20;font:700 8px/14px var(--ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 #npAdBar ins{display:block!important}
 .npAdLbl{font:700 9px/12px var(--ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.35)}
-#npAdGame{padding:4px;border-radius:8px;background:var(--panel);border:1px solid rgba(255,255,255,.15);position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:12px;z-index:14;display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
+#npAdGame{padding:4px;border-radius:8px;background:var(--panel);border:1px solid rgba(255,255,255,.15);z-index:14;display:flex;flex-direction:column;align-items:flex-start;pointer-events:auto}
 #npAdCoins{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin:0 0 16px;padding:14px 16px;border-radius:14px;border:1px solid rgba(255,200,61,.45);background:linear-gradient(110deg,rgba(80,52,0,.55),rgba(10,18,34,.85) 70%)}
 #npAdCoins .t{flex:1;min-width:190px}#npAdCoins .t b{display:block;font:400 22px/1.1 var(--display,sans-serif);color:#ffd451;text-transform:uppercase;letter-spacing:.04em}
 #npAdCoins .t span{color:#b9c7e6;font-size:13px}
@@ -45,7 +46,7 @@
     bar.append(h("small", "", "Ad"), unit(w, hh)); document.body.append(bar); barKey = key; push();
     document.documentElement.style.setProperty("--banner-space", (hh + 16) + "px");
   }
-  // ---------- small banner in the bottom-left corner during a match (desktop; phones have controls there) ----------
+  // ---------- small banner in the bottom center during a match (desktop; phones have controls there) ----------
   let gameAd = null;
   function syncGameAd(show) {
     if (!show || touchDev || !cfg().slot || innerHeight < 560) { if (gameAd) { gameAd.remove(); gameAd = null; } return; }
