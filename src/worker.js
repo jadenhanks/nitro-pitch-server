@@ -49,7 +49,7 @@ export default {
           })
           .on("head", {
             element(element) {
-              element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/game-directory.js"></script><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
+              element.prepend('<meta name="google-adsense-account" content="ca-pub-2593476372153300"><link rel="manifest" href="/manifest.webmanifest"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Nitro Pitch"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><script src="/game-directory.js"></script><script src="/loading-banners.js"></script><script src="/polyfills.js"></script><script src="/error-report.js"></script><script src="/cookie-consent.js" data-ad-client="ca-pub-2593476372153300" data-ad-slot="' + AD_SLOT + '"></script>', { html: true });
             }
           }).transform(gameAsset);
         response = new Response(transformed.body, transformed);
@@ -58,7 +58,7 @@ export default {
       response.headers.delete("Content-Length");
       response.headers.set("Cache-Control", "no-store");
       response.headers.set("X-Nitropitch-Consent", "v1");
-      response.headers.set("X-Nitropitch-Build", "2026122003");
+      response.headers.set("X-Nitropitch-Build", "2026122004");
       return response;
     }
     return env.ASSETS.fetch(req);

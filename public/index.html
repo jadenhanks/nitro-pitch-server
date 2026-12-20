@@ -13656,13 +13656,39 @@ function privHash(name, pass) {
 }
 let joinPending = false, joinT = 0, privInfo = null, roomJoinedT = 0, hostToastDone = false;
 // opts: { match: settings (you create it / matchmade), team: assigned team, joiner: true (join an existing private match) }
+let pitchLoading = null;
+function showPitchLoading() {
+  if (pitchLoading) pitchLoading.remove();
+  const layer = document.createElement("div");
+  layer.id = "pitchLoading";
+  layer.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:radial-gradient(ellipse at center,#123757,#081122 70%);color:white;font:800 clamp(20px,4vw,42px) var(--display,sans-serif)";
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  status.textContent = "Loading the pitch…";
+  const banners = document.createElement("loading-banners");
+  banners.setAttribute("game", "nitro");
+  layer.append(status, banners);
+  document.body.append(layer);
+  pitchLoading = layer;
+  return layer;
+}
+function clearPitchLoading(layer) {
+  if (!layer || layer !== pitchLoading) return;
+  layer.remove();
+  pitchLoading = null;
+}
+function pitchReady(layer) {
+  requestAnimationFrame(() => requestAnimationFrame(() => clearPitchLoading(layer)));
+}
 async function joinRoom(name, opts) {
   if (!roomApi) { toast("Online play isn't available right now"); return false; }
+  const loading = showPitchLoading();
   saveName(); if (!opts.free) cancelSearch(true);
   if (game) { try { await game.leave(); } catch {} game = null; }
   let g;
   try { g = await roomApi.join(name); }
   catch (e) {
+    clearPitchLoading(loading);
     // a matchmade match keeps your seat (a bot holds it until you arrive): a first try that timed out (its host was
     // busy loading the match) gets one more go instead of leaving you behind in the menu
     if ((opts.match || opts.spectate) && !opts.retry && e && e.code === "timeout" && /^np-m-/.test(name) && mode === "menu" && !search) { setStatus("Still joining the match…"); return joinRoom(name, { ...opts, retry: 1 }); }
@@ -13699,6 +13725,7 @@ async function joinRoom(name, opts) {
   }, e => toast(netErr(e, "Disconnected from the match (" + e.code + ")")));
   lobbyPresence();
   partyFollow(name);
+  if (!joinPending) pitchReady(loading);
   if (opts.free) { renderHelp(); renderSearchBar(); toast(search ? "Free play with your party while you search" : "Free play with your party"); }
   return true;
 }
@@ -14071,6 +14098,7 @@ function startExhibition() {
 // offline matches: exhibition, free play and bot-filled matchmade games (cfg = freshMatch fields)
 let lastCfg = null;
 function startOfflineMatch(cfg, team, keepSearch) {
+  const loading = showPitchLoading();
   saveName(); if (!keepSearch) cancelSearch(true);
   clearTrainPath(); training = null; viewer = null; replay.full = replay.loop = false; $("trainHud").hidden = true;
   freePlay = false; joinPending = false;
@@ -14081,6 +14109,7 @@ function startOfflineMatch(cfg, team, keepSearch) {
   match = freshMatch({ ...cfg, pv: 1, k: match.k });
   lastCfg = { cfg: { ...cfg, mut: cfg.mut.slice() }, team: me.team };
   beginMatch();
+  pitchReady(loading);
   lobbyPresence();
 }
 function beginMatch() {
@@ -14098,6 +14127,7 @@ function returnToLobby() {
 }
 function clearViews() { for (const [, v] of views) disposeView(v); views.clear(); remotes.clear(); }
 function leaveToMenu(quiet) {
+  clearPitchLoading(pitchLoading);
   // nothing from the match stays on screen: banners, point pop-ups, the feed, dialogs and markers
   showMsg("", ""); $("pts").innerHTML = ""; $("feed").innerHTML = "";
   for (const id of ["statsPop", "carMenu", "unlockPop", "replayTag", "ballArrow", "watchers", "mutePop", "repPop"]) if ($(id)) $(id).hidden = true;
@@ -14235,6 +14265,7 @@ function netPre(now) {
   // joining a private match: wait for its host (someone publishing match state) before taking part
   if (joinPending && game.peers().some(p => !p.sameTab && p.presence && p.presence.g && fin(p.presence.j))) {
     joinPending = false; clearTimeout(joinT);
+    pitchReady(pitchLoading);
     me.joinedAt = Date.now(); game.presence({ j: me.joinedAt }).catch(() => {});
     renderTeamSelect();
   }
