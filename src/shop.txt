@@ -17,8 +17,6 @@
   // ---------- shop items are yours once bought ----------
   const lo = lockOf;
   lockOf = function (kind, i) { const it = listOf(kind)[i]; if (it && it.shop) return owns(kind, i) ? "" : "In the Item Shop"; return lo.apply(this, arguments); };
-  const sp = sanitizeProfile;
-  sanitizeProfile = function (s) { const o = sp.apply(this, arguments); if (s && Number.isFinite(s.coins)) o.coins = Math.max(0, Math.floor(s.coins)); return o; };
 
   // ---------- animated banners ----------
   const css = document.createElement("style");

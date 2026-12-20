@@ -79,6 +79,32 @@ export async function progressFetch(req,env){
 export class Progress extends DurableObject{
  constructor(ctx,env){super(ctx,env);this.tail=Promise.resolve();this.banCache=new Map();}
  async fetch(req){const run=this.tail.then(()=>this.run(req));this.tail=run.catch(()=>{});try{return await run;}catch(e){return reply({error:e instanceof ApiError?e.message:'Could not save progress. Please retry.'},e.status||503);}}
+ // A rebuilt profile can still exist at p:uid with the rating from its old Firebase import.
+ // Recover only playlists that still exactly match that import, using the same UID's earlier server checkpoint.
+ async recoverRanks(uid,token,p){
+  if(!p.migratedAt||p.rankCheckedFor===p.migratedAt)return;
+  const prior=await this.backup('rank-source',uid,{migratedAt:p.migratedAt});
+  if(prior===false)return; // Mirror unavailable: keep the current profile and retry on a later load.
+  let changed=false;
+  if(prior){
+   let legacy;
+   try{legacy=p.imported?await firebaseDoc('players/'+uid,token):{};}catch{return;}
+   if(!legacy)return; // Retry if the original import cannot be verified.
+   const baseline=cleanProfile(legacy);
+   for(let i=0;i<3;i++){
+    const current=p.rk[i],saved=prior.rk?.[i];
+    if(!Array.isArray(saved)||saved.length!==5||!saved.every(Number.isInteger))continue;
+    if(!current.every((v,j)=>v===baseline.rk[i][j]))continue;
+    if(p.mmrGift?.pl===i+1&&p.mmrGift.at>=p.migratedAt)continue;
+    if(saved[1]<=current[1]||saved[0]<=current[0]||saved[2]<current[2]||saved[3]<current[3])continue;
+    p.rk[i]=saved.slice();p.rt=Math.max(p.rt,Math.floor(saved[4]/3));
+    changed=true;
+   }
+  }
+  p.rankCheckedFor=p.migratedAt;
+  if(changed){p.rankRecoveredAt=Date.now();await this.save(uid,p);}
+  else await this.ctx.storage.put('p:'+uid,p);
+ }
  async load(user,token){
   const {uid}=user,key='p:'+uid;
   const until=this.banCache.get(uid)||0;if(until<Date.now()){if(await firebaseDoc('bans/'+uid,token)){const rec=await this.ctx.storage.get('ban:'+uid);throw new ApiError('This account is banned'+(rec?.reason?': '+rec.reason:''),403);};this.banCache.set(uid,Date.now()+60000);}
@@ -91,6 +117,7 @@ export class Progress extends DurableObject{
   if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.put(key,p);await this.ctx.storage.put('lb:'+uid,publicRow(p,uid));}
   if(!p.clanChecked||Date.now()-p.clanChecked>60000){const membership=await firebaseDoc('clanMembers/'+uid,token);p.clanId=membership?.clanId||'';p.clanRole=membership?.role||'';p.clanChecked=Date.now();await this.ctx.storage.put(key,p);}
   if(!Number.isInteger(p.coins)){p.coins=500;await this.ctx.storage.put(key,p);}   // everyone starts with 500 Nitro Coins
+  await this.recoverRanks(uid,token,p);
   if(p.bkRev!==p.rev)await this.checkpoint(uid,p);
   return p;
  }
@@ -119,14 +146,28 @@ export class Progress extends DurableObject{
  async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});await this.checkpoint(uid,p);}
  async run(req){
   const path=new URL(req.url).pathname;
-  if(path==='/bk-put'||path==='/bk-get'){
+  if(path==='/bk-put'||path==='/bk-get'||path==='/bk-rank-source'){
    const {uid,p}=await req.json();if(!ID.test(uid||''))return reply({error:'Invalid account'},400);
    if(path==='/bk-get')return reply({p:await this.ctx.storage.get('bk:'+uid)||null});
+   if(path==='/bk-rank-source'){
+    const active=await this.ctx.storage.get('bk:'+uid);
+    const fromEarlier=q=>q&&q.migratedAt>0&&q.migratedAt<p?.migratedAt&&q.bkAt>0&&q.bkAt<=p.migratedAt;
+    const source=fromEarlier(active)?active:await this.ctx.storage.get('previous:'+uid+':'+p?.migratedAt);
+    return reply({p:fromEarlier(source)?source:null});
+   }
    if(!p||typeof p!=='object'||!Number.isFinite(p.xp))return reply({error:'Invalid copy'},400);
    const old=await this.ctx.storage.get('bk:'+uid);
    // never let an emptier copy replace a fuller one (a rebuilt level-1 account can't overwrite the real backup)
    if(old && old.rev>p.rev)return reply({ok:false,kept:true});
    if(old&&(old.xp||0)>(p.xp||0)+50000&&(p.games||0)<(old.games||0))return reply({ok:false,kept:true});
+   if(old?.migratedAt>0&&p.migratedAt>old.migratedAt&&old.bkAt<=p.migratedAt){
+    // Preserve the last checkpoint from before the rebuild even after the new profile gains revisions.
+    await this.ctx.storage.transaction(async tx=>{
+     await tx.put('previous:'+uid+':'+p.migratedAt,old);
+     await tx.put('bk:'+uid,{...p,bkAt:Date.now()});
+    });
+    return reply({ok:true});
+   }
    await this.ctx.storage.put('bk:'+uid,{...p,bkAt:Date.now()});return reply({ok:true});
   }
   if(path==='/forfeit'){

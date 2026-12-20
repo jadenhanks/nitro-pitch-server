@@ -38,6 +38,15 @@ import ballPhysics from "./ball-physics.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `s.own[k].filter(x => fin(x) && x >= 0 && x < 500).map(x => x | 0)`,
+    after: `s.own[k].filter(x => Number.isSafeInteger(x) && x >= 0)`
+  },
+  {
+    before: `  if (fin(s.pxp) && s.pxp >= 0) o.pxp`,
+    after: `  if (Number.isFinite(s.coins)) o.coins = Math.max(0, Math.floor(s.coins));
+  if (fin(s.pxp) && s.pxp >= 0) o.pxp`
+  },
+  {
     "before": "const n = roomApi && onlineOk ? roomApi.peers().length : 0;",
     "after": "const n = window.npRoster?.count ?? (roomApi && onlineOk ? roomApi.peers().length : 0);"
   },
@@ -370,7 +379,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122013;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122014;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -442,7 +451,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.106\",\n  \"title\": \"Update 5.106: Fairer online kickoffs\",\n  \"notes\": [\n    \"When GO lands between frames, both cars get the same chance to start moving, even on slower screens.\",\n    \"Head-on challenges now count both cars' hits together when a network update arrives during the collision.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.107\",\n  \"title\": \"Update 5.107: Player progress recovery\",\n  \"notes\": [\n    \"Rebuilt accounts can recover a missing playlist rank when an earlier server backup confirms it.\",\n    \"Reloading the game keeps saved Nitro Coins and garage items with higher item numbers.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",

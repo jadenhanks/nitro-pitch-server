@@ -278,3 +278,27 @@ test('rewarded-ad ladder pays 10k to 300k once each every other day and only aft
  f.advance(86400000);const next=await f.call('ad-reward-start',{id:'ad-s6'});assert.equal(next.status,200);assert.equal(next.next,10000);
  const saved=await f.call('save',{profile:{adDay:0,adStep:0,coins:1e9}});assert.equal(saved.profile.coins,coins);
 });
+
+test('a rebuilt account recovers only confirmed missing ranks and preserves newer progress',async()=>{
+ const platinum=[720,8,5,3,10],ssl=[1980,123,83,40,21],fresh=[500,0,0,0,-1];
+ const main=await fixture({rk:[platinum,platinum,fresh]}),mirror=await fixture();
+ main.env.PROGRESS={idFromName:x=>x,get:()=>({fetch:r=>mirror.ledger.fetch(r)})};
+ await main.call('load');const former=main.data.get('p:a');
+ former.rk=[ssl,ssl,fresh];former.rev+=1;await main.ledger.save('a',former);
+ main.advance(10000);mirror.advance(10000);
+ const current={...former,rev:3,migratedAt:former.migratedAt+10000,bkRev:1,
+  rk:[platinum,[730,9,6,3,10],fresh],rt:3,xp:12345,coins:3456,drops:[5]};
+ main.data.set('p:a',current);
+ // The newer generation may already have checkpointed before the player opens the game.
+ await main.ledger.checkpoint('a',current);
+ const healed=await main.call('load');
+ assert.equal(healed.status,200);assert.equal(healed.profile.rk[0].m,1980);
+ assert.equal(healed.profile.rk[0].p,123);assert.equal(healed.profile.rk[1].m,730);
+ assert.equal(healed.profile.xp,12345);assert.equal(healed.profile.coins,3456);assert.deepEqual(healed.profile.drops,[5]);
+ assert.equal(main.data.get('lb:a').rank,21);assert.equal(mirror.data.get('bk:a').rk[0][0],1980);
+ assert.equal((await main.call('load')).rev,healed.rev);
+});
+test('a former peak or an ordinary ranked loss cannot trigger a restore',async()=>{
+ const f=await fixture({rk:[[720,30,12,18,21]]});
+ const r=await f.call('load');assert.equal(r.profile.rk[0].m,720);assert.equal(r.profile.rk[0].pk,21);
+});
