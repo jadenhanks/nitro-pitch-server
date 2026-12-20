@@ -290,6 +290,17 @@
 #npDock>.panel.lchat .lc-wrap{flex:1 1 0!important;height:auto!important;min-height:0}
 #npDock .np-min{margin-left:4px;width:30px;height:30px;display:grid;place-items:center;border-radius:6px;background:transparent;border:0;color:#cfdcff;cursor:pointer;font-size:18px;line-height:1}
 #npDock .np-min:hover{background:rgba(255,255,255,.1)}
+
+/* Shared Blast Zone chat and admin styling. */
+#npDock>#lchat { background:rgba(11,28,69,.95);color:#fff;border:2px solid rgba(74,127,216,.8);border-radius:12px;box-shadow:0 4px 0 rgba(3,10,30,.5); }
+#npDock>#lchat .ph { background:rgba(24,54,121,.8);border-bottom:2px solid rgba(45,93,183,.6);padding:6px; }
+#npDock .np-chatbtn,#lchatSend { background:linear-gradient(#4a7fd8,#204795);border:2px solid #7aa6ec;border-radius:8px;color:white;box-shadow:0 4px 0 #0b2457; }
+#lchat .lc-tab,#adminPop .lbt { background:rgba(12,26,66,.9);border:1.5px solid rgba(80,130,220,.45);border-radius:8px;color:#fff;box-shadow:0 2px 0 #050f2c; }
+#lchat .lc-tab.on,#adminPop .lbt.on { background:linear-gradient(#ff9a2a,#f06a10);border-color:#ffc06a;color:white;box-shadow:0 0 14px rgba(255,130,30,.45),0 2px 0 #a5420a; }
+#lchatIn,#adminPop input,#adminPop select { background:#071230;color:white;border:1px solid #2d5db7;border-radius:8px; }
+#adminPop .ad-card { border:1.5px solid rgba(70,140,255,.55);border-radius:12px;padding:12px;background:linear-gradient(rgba(17,34,82,.94),rgba(8,17,46,.96));color:#fff;box-shadow:0 4px 0 rgba(3,10,30,.4); }
+#adminPop .ad-head b { font:italic 900 24px/1.1 "Barlow Condensed","Arial Narrow",system-ui,sans-serif;text-transform:uppercase;color:#fff;letter-spacing:.025em; }
+#npDock{bottom:max(calc(16px + var(--banner-space,0px)),env(safe-area-inset-bottom))}
 @media (max-width:760px){#npDock>.panel.lchat{width:calc(100vw - 24px);height:min(440px,60vh)}}`;
     document.head.append(dk);
     const panel = $("lchat"), home = $("home");

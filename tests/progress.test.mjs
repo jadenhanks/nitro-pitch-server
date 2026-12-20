@@ -16,7 +16,7 @@ async function fixture(raw={}){
  let now=1800000000000;const data=new Map(),docs=new Map([['players/a',raw],['players/b',raw]]);
  const clone=v=>v===undefined?undefined:structuredClone(v);
  const storage={get:async k=>clone(data.get(k)),put:async(k,v)=>data.set(k,clone(v)),list:async({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),transaction:async fn=>{const snapshot=clone(data);try{return await fn(storage);}catch(e){data.clear();for(const[k,v]of snapshot)data.set(k,v);throw e;}}};
- const ctx={storage},env={ROOMS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({mid:'online1',st:[200,1,0,0,1,0],score:[1,0],won:true,mvp:true,online:true,ranked:true,playlist:1,team:0,kind:'ranked',roster:[{uid:'a',team:0},{uid:'b',team:1}],elapsed:300})})}};
+ const ctx={storage},env={PROGRESS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({p:null,ok:true})})},ROOMS:{idFromName:x=>x,get:()=>({fetch:async()=>Response.json({mid:'online1',st:[200,1,0,0,1,0],score:[1,0],won:true,mvp:true,online:true,ranked:true,playlist:1,team:0,kind:'ranked',roster:[{uid:'a',team:0},{uid:'b',team:1}],elapsed:300})})}};
  const c=vm.createContext({MATCH_SECONDS,shopNow,...Paints,...QuestDrops,badName,safeName,filterText,cleanEv,snowQuests,openChristmasDrop,claimAdvent,catalog,Ranked,economy,levelInfo,ApiError,reply,ADMIN_UID:'admin',crypto,URL,Response,Request,structuredClone,AbortSignal,console,Map,Set,Date:class extends Date{static now(){return now;}},DurableObject:class{constructor(ctx,env){this.ctx=ctx;this.env=env;}},firebaseDoc:async path=>clone(docs.get(path)||null)});
  vm.runInContext(source+'\nglobalThis.Progress=Progress;globalThis.cleanProfile=cleanProfile;',c);const ledger=new c.Progress(ctx,env);
  return {data,docs,env,ledger,advance:ms=>now+=ms,clean:c.cleanProfile,async call(action,b={},uid='a'){const response=await ledger.fetch(new Request('https://progress/action',{method:'POST',body:JSON.stringify({body:{action,...b},user:{uid,username:uid},token:'test'})}));return {status:response.status,...await response.json()};}};
@@ -239,11 +239,27 @@ test('backup: every account is copied to a second store and a missing account is
  const main=await fixture({dlv:1}),bk=await fixture({dlv:1});
  main.env.PROGRESS={idFromName:x=>x,get:()=>({fetch:r=>bk.ledger.fetch(r)})};
  const first=await main.call('load');assert.equal(first.profile.level,1);
- for(const [k,v] of main.data)if(k.startsWith('p:'))main.data.set(k,{...v,xp:30000,games:40,wins:25,coins:4321,bkAt:0});
+ for(const [k,v] of main.data)if(k.startsWith('p:'))main.data.set(k,{...v,xp:30000,games:40,wins:25,coins:4321,rev:v.rev+1});
  const a=await main.call('load');assert.equal(a.profile.xp,30000);
  assert.equal([...bk.data.keys()].filter(k=>k.startsWith('bk:')).length,1);
  for(const k of [...main.data.keys()])if(k.startsWith('p:'))main.data.delete(k);   // the account goes missing
  const b=await main.call('load');assert.equal(b.profile.xp,30000);assert.equal(b.profile.wins,25);assert.equal(b.profile.coins,4321);assert(b.profile.healedAt);
+});
+test('backup outage on restart never imports an old baseline over an earned profile',async()=>{
+ const main=await fixture({xp:100}),mirror=await fixture();
+ const connect=()=>{main.env.PROGRESS={idFromName:x=>x,get:()=>({fetch:r=>mirror.ledger.fetch(r)})};};
+ connect();
+ await main.call('load');
+ const reward=await main.call('crossover',{id:'crossover-restart',from:'blastzone',from:'blastzone'});
+ assert.equal(reward.status,200);assert.ok(reward.profile.xp>100);
+ main.data.delete('p:a');
+ main.env.PROGRESS.get=()=>({fetch:async()=>new Response(null,{status:503})});
+ assert.equal((await main.call('load')).status,503);
+ assert.equal(main.data.has('p:a'),false);
+ connect();
+ const recovered=await main.call('load');
+ assert.equal(recovered.profile.xp,reward.profile.xp);
+ assert.deepEqual(recovered.profile.drops,reward.profile.drops);
 });
 test('rewarded-ad ladder pays 10k to 300k once each every other day and only after a real ad',async()=>{
  const f=await fixture({dlv:1});const start=(await f.call('load')).profile.coins;

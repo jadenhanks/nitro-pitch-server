@@ -91,28 +91,41 @@ export class Progress extends DurableObject{
   if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.put(key,p);await this.ctx.storage.put('lb:'+uid,publicRow(p,uid));}
   if(!p.clanChecked||Date.now()-p.clanChecked>60000){const membership=await firebaseDoc('clanMembers/'+uid,token);p.clanId=membership?.clanId||'';p.clanRole=membership?.role||'';p.clanChecked=Date.now();await this.ctx.storage.put(key,p);}
   if(!Number.isInteger(p.coins)){p.coins=500;await this.ctx.storage.put(key,p);}   // everyone starts with 500 Nitro Coins
-  if(!(p.bkAt>Date.now()-300000)&&(p.xp>0||p.games>0)){p.bkAt=Date.now();if(await this.backup('put',uid,p))await this.ctx.storage.put(key,p);}
+  if(p.bkRev!==p.rev)await this.checkpoint(uid,p);
   return p;
  }
- // Backup: every account is also copied (at most every 5 minutes, while its owner plays) into a second, separate
- // progress store (the same class under another name). If an account ever goes missing here, load() rebuilds it from
- // that copy instead of starting again at level 1. Only this server can reach it (requests from players always go to
- // /action). Returns the stored copy for 'get', true when a 'put' worked.
+ // The primary transaction commits first. Retry a failed mirror on the next load,
+ // including for players who leave immediately after earning or spending items.
+ async checkpoint(uid,p){
+  if(await this.backup('put',uid,p)){
+   p.bkRev=p.rev;
+   await this.ctx.storage.put('p:'+uid,p);
+  }
+ }
  async backup(op,uid,p){
-  try{if(this.isBackup||!this.env?.PROGRESS)return null;
+  try{
    const stub=this.env.PROGRESS.get(this.env.PROGRESS.idFromName('accounts-backup-v1'));
    const r=await stub.fetch(new Request('https://progress/bk-'+op,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({uid,p})}));
-   if(!r.ok)return null;const d=await r.json();return op==='get'?d.p||null:!!d.ok;}catch{return null;}
+   if(!r.ok)throw new Error('Backup unavailable');
+   const d=await r.json();
+   if(op==='put')return d.ok===true;
+   if(d.p===null || (d.p && Number.isFinite(d.p.xp)))return d.p;
+   throw new Error('Invalid backup response');
+  }catch{
+   if(op==='get')throw new ApiError('Account backup unavailable. Please retry loading your save.',503);
+   return false;
+  }
  }
- async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});}
+ async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});await this.checkpoint(uid,p);}
  async run(req){
   const path=new URL(req.url).pathname;
   if(path==='/bk-put'||path==='/bk-get'){
-   this.isBackup=true;const {uid,p}=await req.json();if(!ID.test(uid||''))return reply({error:'Invalid account'},400);
+   const {uid,p}=await req.json();if(!ID.test(uid||''))return reply({error:'Invalid account'},400);
    if(path==='/bk-get')return reply({p:await this.ctx.storage.get('bk:'+uid)||null});
    if(!p||typeof p!=='object'||!Number.isFinite(p.xp))return reply({error:'Invalid copy'},400);
    const old=await this.ctx.storage.get('bk:'+uid);
    // never let an emptier copy replace a fuller one (a rebuilt level-1 account can't overwrite the real backup)
+   if(old && old.rev>p.rev)return reply({ok:false,kept:true});
    if(old&&(old.xp||0)>(p.xp||0)+50000&&(p.games||0)<(old.games||0))return reply({ok:false,kept:true});
    await this.ctx.storage.put('bk:'+uid,{...p,bkAt:Date.now()});return reply({ok:true});
   }
@@ -120,7 +133,7 @@ export class Progress extends DurableObject{
    const {uid,room,mid,playlist}=await req.json();if(!ID.test(uid||'')||!/^np-m-[a-z0-9-]{1,50}$/.test(room||'')||!midOK.test(mid||'')||![1,2,3].includes(playlist))throw new ApiError('Invalid departure');
    const p=await this.ctx.storage.get('p:'+uid),key='match:'+uid+':'+room+':'+mid;if(!p||await this.ctx.storage.get(key))return reply({ok:true});
    const r=p.rk[playlist-1],d=Ranked.delta(r[0],r[0],false,r[1]);r[0]=Math.max(0,r[0]+d);r[1]++;r[3]++;p.ab=null;p.rev++;
-   await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));await tx.put(key,{forfeit:true,at:Date.now()});});return reply({ok:true});
+   await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));await tx.put(key,{forfeit:true,at:Date.now()});});await this.checkpoint(uid,p);return reply({ok:true});
   }
   const {body:b,token,user}=await req.json();if(!user||!ID.test(user.uid))throw new ApiError('Invalid account',401);
   const uid=user.uid,p=await this.load(user,token),now=Date.now();const response=(extra={})=>reply({profile:cloud(p),rev:p.rev,...extra});
@@ -173,7 +186,7 @@ export class Progress extends DurableObject{
     const cur=await this.ctx.storage.get('p:'+id);
     if(cur&&!(cur.migratedAt>=since)){skipped.push(id);continue;}       // only accounts rebuilt after the loss
     const q={...rec,rev:Math.max(rec.rev||0,cur?.rev||0)+1};
-    await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+id,q);await tx.put('lb:'+id,publicRow(q,id));});done.push(id);
+    await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+id,q);await tx.put('lb:'+id,publicRow(q,id));});await this.checkpoint(id,q);done.push(id);
    }
    return reply({done,skipped});
   }
@@ -293,7 +306,7 @@ export class Progress extends DurableObject{
    const q=to===uid?p:await this.ctx.storage.get('p:'+to);if(!q)throw new ApiError("That player hasn't opened the game since accounts moved to the new server",404);
    if(b.name==null){delete q.nameLock;}
    else{const nm=String(b.name).replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14);if(nm.length<3)throw new ApiError('Names are 3 to 14 letters or numbers');if(badName(nm))throw new ApiError("That name isn't allowed");q.nameLock=nm;q.name=nm;}
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{name:q.name},at:now});});return response({name:q.name,locked:!!q.nameLock});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{name:q.name},at:now});});await this.checkpoint(to,q);return response({name:q.name,locked:!!q.nameLock});}
    result={name:q.name,locked:!!q.nameLock};
   }else if(b.action==='admin-mmr'){
    // the admin gives (or takes away) MMR in one ranked playlist; it lands in that player's account straight away
@@ -303,7 +316,7 @@ export class Progress extends DurableObject{
    const q=to===uid?p:await this.ctx.storage.get('p:'+to);if(!q)throw new ApiError("That player hasn't opened the game since accounts moved to the new server",404);
    const r=q.rk[pl-1];r[0]=clamp(r[0]+amount,0,4000);if(r[1]>=5){r[4]=Math.max(r[4],Ranked.info(r[0]).idx);q.rt=Math.max(q.rt,Ranked.info(r[0]).tier);}
    q.mmrGift={amount,pl,mmr:r[0],note:String(b.note||'').slice(0,120),at:now};
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{mmr:r[0]},at:now});});return response({mmr:r[0]});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{mmr:r[0]},at:now});});await this.checkpoint(to,q);return response({mmr:r[0]});}
    result={mmr:r[0]};
   }else if(b.action==='admin-inventory'||b.action==='admin-take'){
    // the admin looks at a player's items (admin-inventory) and takes one away (admin-take {uid, kind, i})
@@ -313,7 +326,7 @@ export class Progress extends DurableObject{
    if(b.action==='admin-inventory')return response({own:q.own,drops:q.drops});
    const k=String(b.kind||''),i=Number(b.i);if(!catalog[k]?.[i]||!Array.isArray(q.own[k])||!q.own[k].includes(i))throw new ApiError("They don't have that item",409);
    q.own[k]=q.own[k].filter(v=>v!==i);q.itemTaken={kind:k,i,at:now};
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{taken:true},at:now});});return response({taken:true,own:q.own});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{taken:true},at:now});});await this.checkpoint(to,q);return response({taken:true,own:q.own});}
    result={taken:true,own:q.own};
   }else if(b.action==='shop-buy'){
    // buy an item that is in the shop now (or was, up to 90 s ago: a purchase started just before the change still counts)
@@ -368,10 +381,11 @@ export class Progress extends DurableObject{
    const q=await this.ctx.storage.get('p:'+other);if(!q)throw new ApiError('Other player needs to refresh their inventory',409);
    const owns=(p,list)=>list.every(([k,i])=>p.own[k]?.includes(i));if(!owns(p,mine)||!owns(q,theirs))throw new ApiError('An offered item is no longer owned',409);if(!mine.every(([k,i])=>tradeOK(p,k,i))||!theirs.every(([k,i])=>tradeOK(q,k,i)))throw new ApiError("That item can't be traded: it's unlocked by level or rank",409);
    for(const [from,to,list]of [[p,q,mine],[q,p,theirs]])for(const[k,i]of list){from.own[k]=from.own[k].filter(v=>v!==i);if(!Array.isArray(to.own[k]))to.own[k]=[];if(!to.own[k].includes(i))to.own[k].push(i);}
-   p.rev++;q.rev++;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('p:'+other,q);await tx.put(key,{done:true,at:now});});return response({traded:true});
+   p.rev++;q.rev++;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('p:'+other,q);await tx.put(key,{done:true,at:now});});await this.checkpoint(uid,p);await this.checkpoint(other,q);return response({traded:true});
   }else throw new ApiError('Unknown progress action');
   // Write the state and the receipt atomically: a dropped response cannot duplicate a reward.
   p.rev++;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));await tx.put(receiptKey,{action:b.action,result,at:now});for(const[key,value]of Object.entries(extraWrites))await tx.put(key,value);});
+  await this.checkpoint(uid,p);
   return response(result);
  }
 }
