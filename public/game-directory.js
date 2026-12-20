@@ -6,7 +6,7 @@
     "https://dontshowit.up.railway.app/"
   ],
   "redline": [
-    "https://blastzone.bio/redline/"
+    "https://redlinebike.world/"
   ],
   "nitro": [
     "https://nitropitch.app/",

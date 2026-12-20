@@ -7,7 +7,7 @@
   const HUB = "https://blastzone.bio/api";
   const GAMES = {
     blastzone: { name: "Blast Zone", short: "BZ", url: "https://blastzone.bio", color: "#ffb21e", blurb: "3D multiplayer shooter" },
-    redline: { name: "REDLINE", short: "RL", url: "https://blastzone.bio/redline/", color: "#ff4d5e", blurb: "Motorcycle traffic runs" },
+    redline: { name: "REDLINE", short: "RL", url: "https://redlinebike.world/", color: "#ff4d5e", blurb: "Motorcycle traffic runs" },
     nitro: { name: "Nitro Pitch", short: "NP", url: "https://nitropitch.app", color: "#4fc3ff", blurb: "Rocket car soccer" },
     l1s: { name: "Last1Standing", short: "L1S", url: "https://last1standing.fun", color: "#a6e36f", blurb: "Idle tower defense" }
   };
