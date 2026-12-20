@@ -4,6 +4,30 @@
 (() => {
   const api = window.NPProgressAPI, A = window.npAccounts;
   if (!api || !A) return;
+  const status = document.createElement('span');
+  const retrySave = document.createElement('button');
+  retrySave.type = 'button'; retrySave.textContent = 'Retry';
+  retrySave.setAttribute('aria-label','Retry saving profile');
+  status.id = 'npProfileSave'; status.hidden = true; retrySave.hidden = true;
+  const caption = document.createElement('span'); caption.setAttribute('role','status');
+  status.append(caption,retrySave); document.getElementById('hLvTxt')?.after(status);
+  let lastOwner = '', savedAt = 0, failed = false;
+  function renderStatus(){
+    const uid = A.user()?.uid;
+    if (!uid || uid !== lastOwner) { status.hidden = true; return; }
+    status.hidden = false; retrySave.hidden = !failed;
+    const minutes = Math.floor((Date.now()-savedAt)/60000);
+    const label = failed ? 'Save failed' : minutes < 1 ? 'Saved just now' : 'Saved '+minutes+'m ago';
+    if(caption.textContent!==label)caption.textContent=label;
+  }
+  retrySave.onclick = e => { e.stopPropagation(); if(failed && A.user()?.uid===lastOwner)saveProfile(); };
+  retrySave.onkeydown = e => e.stopPropagation();
+  window.addEventListener('np-profile-save', e => {
+    lastOwner=e.detail.owner; failed=!e.detail.ok;
+    if(!failed)savedAt=Date.now();
+    renderStatus();
+  });
+  setInterval(renderStatus,1000);
   let failing = false, checking = false, since = 0;
   const bar = document.createElement("div");
   bar.id = "npSaveWarn"; bar.hidden = true; bar.setAttribute("role", "alert");
@@ -36,7 +60,11 @@
   // saves made by the game also tell us when it starts failing (or works again)
   const call = api.call;
   api.call = async function (...a) {
-    try { const r = await call.apply(this, a); if (failing) show(false); return r; }
+    try { const r = await call.apply(this, a);
+      if (r.profile && ['match','drop','trade-in','gift','crossover','reroll','ad-reward','shop-buy'].includes(a[0]) && A.user() && (!failed || lastOwner !== A.user().uid)) {
+        lastOwner=A.user().uid; savedAt=Date.now(); failed=false; renderStatus();
+      }
+      if (failing) show(false); return r; }
     catch (e) { if (serious(e)) { try { if (A.user()) show(true); } catch {} } throw e; }
   };
   setTimeout(() => check(false), 8000);

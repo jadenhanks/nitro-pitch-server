@@ -19,7 +19,17 @@
   return body;
  }
  window.NPProgressAPI={call,revision:()=>revisions.get(account()?.uid)||0,listen(fn){listeners.add(fn);return()=>listeners.delete(fn);},
-  store(){return {load:async()=>(await call('load')).profile,save:async profile=>call('save',{profile})};}};
+  store(){return {load:async()=>(await call('load')).profile,save:async profile=>{
+   const owner=account()?.uid;
+   try {
+    const result=await call('save',{profile});
+    if(owner && account()?.uid===owner)window.dispatchEvent(new CustomEvent('np-profile-save',{detail:{owner,ok:true}}));
+    return result;
+   } catch(error) {
+    if(owner && account()?.uid===owner)window.dispatchEvent(new CustomEvent('np-profile-save',{detail:{owner,ok:false}}));
+    throw error;
+   }
+  }};}};
  const A=window.npAccounts;if(!A)return;
  const originalGet=A.leaderboard.get,originalTop=A.leaderboard.top;
  A.leaderboard.post=async()=>{}; // Rankings derive from committed server profiles.

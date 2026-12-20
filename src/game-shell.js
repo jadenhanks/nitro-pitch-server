@@ -273,7 +273,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.93\",\n  \"title\": \"Update 5.93: Full-height menus\",\n  \"notes\": [\n    \"The ad now floats at the bottom center of the menu. You can see and use the menu on either side of it.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.94\",\n  \"title\": \"Update 5.94: Full-height menus\",\n  \"notes\": [\n    \"The ad now floats at the bottom center of the menu. You can see and use the menu on either side of it.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
