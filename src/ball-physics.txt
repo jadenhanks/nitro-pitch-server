@@ -35,6 +35,61 @@ function frontReach(c) {
   const rise = Math.max(0, BR + BALL_MARGIN - RIDE - c.ho[1] - c.h[1]);
   return c.ho[2] + c.h[2] + Math.sqrt(Math.max(0, BR * BR - rise * rise));
 }
+// A render frame can span both the end of the countdown and the first
+// few physics steps of driving. Discard only the frozen part of that frame.
+function kickoffDriveTime(dt) {
+  if (mode !== "online" || match.ph !== "countdown") return dt;
+  let remaining;
+  if (isAuthority) remaining = match.pt - dt;
+  else if (lastG && lastG.k === match.k && lastG.mid === match.mid && fin(hostClock.start)) {
+    remaining = (hostClock.start - performance.now()) / 1000;
+  } else return dt;
+  // The regular countdown handles frames ending exactly on GO.
+  if (remaining >= -1e-6) return dt;
+  acc = 0;
+  match.ph = "play"; match.pt = 0;
+  return Math.min(dt, -remaining);
+}
+
+function openingChallenge(b) {
+  return !match.kt && !heatOn && !snowOn && !dropOn && !hoopsOn &&
+    b.v.lengthSq() <= 1 && b.p.x ** 2 + b.p.z ** 2 <= 0.25;
+}
+function kickoffArrival(c) {
+  if (!c || c.dead || !c.ground || c.p.x ** 2 + c.p.z ** 2 > 100) return Infinity;
+  const speed = Math.hypot(c.v.x, c.v.z);
+  if (speed < 10 || Math.abs(c.p.x * c.v.z - c.p.z * c.v.x) > 0.8 * speed) return Infinity;
+  const distance = -(c.p.x * c.v.x + c.p.z * c.v.z) / speed;
+  return (distance - frontReach(c)) / speed;
+}
+
+// A fast packet can contain the result of a step we haven't taken yet.
+// For a close opening challenge only, finish that step with the preceding
+// car snapshot. Read and acknowledge the strike in the very same frame.
+function kickoffOverlap(dt) {
+  if (mode !== "online" || !game || match.ph !== "play" || ball.duel ||
+      (me.team !== 0 && me.team !== 1) || !openingChallenge(ball)) return false;
+  const time = kickoffArrival(me.car);
+  if (time < -2 * STEP || time > dt + acc + 2 * STEP) return false;
+  for (const p of game.peers()) {
+    const pr = p.presence;
+    if (p.sameTab || !pr || pr.tm === me.team || !remotes.has(p.peer)) continue;
+    if (isAuthority) {
+      if (pr.h?.k === match.k && pr.h.n > hitSeen.get(p.peer)) return true;
+    } else if (p.peer === hostPeer?.peer && pr.g?.k === match.k && pr.g.mid === match.mid && pr.g.kt) {
+      return true;
+    }
+  }
+  return false;
+}
+function playFrame(dt, now) {
+  const after = kickoffOverlap(dt);
+  if (!after) netPre(now, dt);
+  simulate(dt, now);
+  if (after) netPre(now);
+  netSend(dt);
+}
+
 function kickoffOpponent(b, players) {
   if (b.duel) {
     if (!b.duel.ticks) return null;
@@ -42,17 +97,12 @@ function kickoffOpponent(b, players) {
     stepCar(b.duel.car, driveStraight, STEP, false);
     return b.duel;
   }
-  if (match.kt || heatOn || snowOn || dropOn || hoopsOn ||
-      b.v.lengthSq() > 1 || b.p.x ** 2 + b.p.z ** 2 > 0.25) return null;
+  if (!openingChallenge(b)) return null;
   for (const player of players) {
     const c = player.car;
-    if (c.dead || !c.ground || c.p.x ** 2 + c.p.z ** 2 > 100) continue;
-    const speed = Math.hypot(c.v.x, c.v.z);
-    if (speed < 10 || Math.abs(c.p.x * c.v.z - c.p.z * c.v.x) > 0.8 * speed) continue;
-    const distance = -(c.p.x * c.v.x + c.p.z * c.v.z) / speed;
-    const time = (distance - frontReach(c)) / speed;
+    const time = kickoffArrival(c);
     if (time < -STEP * 2 || time > 0.14) continue;
-    const opponent = approachingCar(player, speed, time);
+    const opponent = approachingCar(player, Math.hypot(c.v.x, c.v.z), time);
     if (opponent) return opponent;
   }
   return null;

@@ -20,7 +20,7 @@ const physics = [
   part('function scoringTeam(b)', 'let overT ='),
   part('const NPDrive = (() =>', 'const npPreviousCamera='),
   part('const STEP = 1 / 120;', 'const MAX_FRAME ='),
-  '({makeBall, makeCar, resetCar, stepCar, kickSpot, kickBallPos, stepBall, resolveBallContacts,',
+  '({makeBall, makeCar, resetCar, stepCar, kickSpot, kickBallPos, stepBall, resolveBallContacts, kickoffDriveTime, playFrame,',
   '  setBallRules, predictHostBall, scoringTeam, W, L, H, GW, GH, BR, BALL_MARGIN, BALL_MAX, BALL_WMAX, STEP})'
 ].join('\n');
 
@@ -126,6 +126,63 @@ test('a ceiling rebound uses the actual arena height for both the match and the 
   assert.ok(b.p.y < f.H - f.BR && b.v.y < -15);
   const remote = f.predictHostBall(packet, f.STEP * 8);
   for (const key of ['p', 'v', 'w']) assert.ok(b[key].distanceTo(remote[key]) < 1e-7);
+});
+
+test('an online frame straddling GO gives both sides only the time left to drive', () => {
+  const f = fixture();
+  Object.assign(f, {
+    mode: 'online', fin: Number.isFinite, lastG: { k: 3, mid: 'same' },
+    hostClock: { start: 5000 }, performance: { now: () => 5000 }
+  });
+  for (const fps of [15, 20, 24, 30, 60, 120]) for (const host of [true, false]) {
+    const dt = 1 / fps;
+    Object.assign(f.match, { k: 3, mid: 'same', ph: 'countdown', kt: 0, pt: dt * 0.4 });
+    f.performance.now = () => 5000 + dt * 600;
+    f.isAuthority = host;
+    f.acc = f.STEP / 2;
+    assert.ok(Math.abs(f.kickoffDriveTime(dt) - dt * 0.6) < 1e-8);
+    assert.deepEqual([f.match.ph, f.match.pt, f.match.kt, f.acc], ['play', 0, 0, 0]);
+    assert.equal(f.kickoffDriveTime(dt), dt, 'the following frame runs normally');
+  }
+  f.match.ph = 'countdown';
+  f.lastG.mid = 'earlier';
+  f.performance.now = () => 6100;
+  assert.equal(f.kickoffDriveTime(0.02), 0.02);
+  assert.equal(f.match.ph, 'countdown', 'ignore an old deadline');
+  f.lastG.mid = 'same';
+  f.performance.now = () => 4999;
+  f.kickoffDriveTime(0.04);
+  assert.equal(f.match.ph, 'countdown', 'no driving before GO');
+});
+
+test('an early kickoff packet lets the local car finish contact before acknowledgment', () => {
+  const f = fixture(), order = [];
+  const home = carAt(f, 'blue', -4, 0, 40);
+  const data = { tm: 1, h: { k: 8, n: 1 }, g: { mid: 'test', k: 8, kt: 1 } };
+  const remote = { peer: 'orange', presence: data };
+  f.me.car = home.car; f.me.team = 0;
+  Object.assign(f.match, { ph: 'play', mid: 'test', k: 8, kt: 0 });
+  Object.assign(f, {
+    mode: 'online', acc: 0, ball: restingBall(f), hostPeer: remote, game: { peers: () => [remote] },
+    remotes: new Map([['orange', {}]]), hitSeen: new Map([['orange', 0]]),
+    netPre(now, dt = 0) { order.push(dt ? 'read' : 'ack'); },
+    simulate() { order.push('drive'); }, netSend() { order.push('send'); }
+  });
+  function run(expected) {
+    order.length = 0;
+    f.playFrame(1 / 24, 2);
+    assert.deepEqual(order, expected);
+  }
+  for (const host of [true, false]) {
+    f.isAuthority = host;
+    run(['drive', 'ack', 'send']);
+    const normal = ['read', 'drive', 'send'];
+    f.match.kt = 1; run(normal); f.match.kt = 0;
+    f.match.k = 9; run(normal); f.match.k = 8;
+    home.car.p.x = 2; run(normal); home.car.p.x = 0;
+    home.car.p.z = -16; run(normal); home.car.p.z = -4;
+    data.tm = 0; run(normal); data.tm = 1;
+  }
 });
 
 test('online kickoffs use the oncoming car once, accounting for the trip via the relay', () => {

@@ -370,7 +370,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122012;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122013;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -442,7 +442,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.105\",\n  \"title\": \"Update 5.105: Players online\",\n  \"notes\": [\n    \"Opening extra tabs counts you once. The online list shows how many players are in Nitro Pitch and how many are across all four games.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.106\",\n  \"title\": \"Update 5.106: Fairer online kickoffs\",\n  \"notes\": [\n    \"When GO lands between frames, both cars get the same chance to start moving, even on slower screens.\",\n    \"Head-on challenges now count both cars' hits together when a network update arrives during the collision.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -1177,6 +1177,13 @@ let overT = 0, botT = 0;`
       }
     }`
   },
+  {
+    before: `  const onTeam = me.team === 0 || me.team === 1;
+  const frozen = !inGamePhase(match.ph) || match.ph === "countdown" || match.ph === "replay" || paused || !onTeam;`,
+    after: `  dt = kickoffDriveTime(dt);
+  const onTeam = me.team === 0 || me.team === 1;
+  const frozen = !inGamePhase(match.ph) || match.ph === "countdown" || match.ph === "replay" || paused || !onTeam;`
+  },
   // Release both sides of an online kickoff on the host's countdown deadline.
   {
     before: 'function netPre(now) {',
@@ -1209,7 +1216,7 @@ function netPre(now, frameDt = 0) {`
   },
   {
     before: 'netPre(now); simulate(dt, now); netSend(dt);',
-    after: 'netPre(now, dt); simulate(dt, now); netSend(dt);'
+    after: 'playFrame(dt, now);'
   },
   {
     before: `    if (g && g !== lastG) { lastG = g; hostSnapT = snapTime(hostClock, h.presence.ts); applyHostState(g); }`,
@@ -1246,9 +1253,9 @@ function netPre(now, frameDt = 0) {`
     hostClock.start = hostSnapT + 1000 * clamp(g.pt, 0, 10);
   } else if (g.ph === "play" && !g.kt && match.ph === "countdown" && g.k === match.k &&
              g.mid === match.mid && hostClock.start >= performance.now() - frameDt * 1000 - 1) {
-    // GO arrived inside this frame. Don't give a low-refresh client the whole
-    // preceding frame of driving time before the countdown ended.
-    hostClock.start = performance.now();
+    // If the GO update arrives inside a frame, preserve the fraction
+    // since the countdown ended. An early GO can never grant a full frame.
+    hostClock.start = Math.min(hostClock.start, performance.now());
     return;
   }`
   },
@@ -1272,7 +1279,7 @@ function netPre(now, frameDt = 0) {`
     after: `  if (isAuthority) authorityMatch(dt);
   else if (mode === "online" && match.ph === "countdown" && (lastG?.ph === "countdown" || lastG?.ph === "play") &&
            lastG.k === match.k && fin(hostClock.start)) {
-    // Like the host, release the controls after this frame, even between snapshots.
+    // The deadline can fall exactly at the frame boundary between packets.
     match.pt = Math.max(0, (hostClock.start - performance.now()) / 1000);
     if (match.pt <= 0.001) { match.pt = 0; match.ph = "play"; }
   }`
