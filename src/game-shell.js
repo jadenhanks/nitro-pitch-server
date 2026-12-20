@@ -294,7 +294,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122007;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122008;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -366,7 +366,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.100\",\n  \"title\": \"Update 5.100: Scoreboard and ceiling shots\",\n  \"notes\": [\n    \"Close the match scoreboard with Escape or the Close scoreboard button. Switching tabs also clears it.\",\n    \"The arena ceiling is slightly higher for a little more room on aerial shots.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.101\",\n  \"title\": \"Update 5.101: Official game links\",\n  \"notes\": [\n    \"Find every game’s official websites in Links. Old Nitro Pitch play addresses lead back to nitropitch.app.\",\n    \"Close the match scoreboard with Escape or the Close scoreboard button. Switching tabs also clears it.\",\n    \"The arena ceiling is slightly higher for a little more room on aerial shots.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
