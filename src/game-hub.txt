@@ -322,29 +322,18 @@
   // ---- Links: all our games, then the other addresses of Nitro Pitch
   $("linksBtn").onclick = () => {
     const list = $("linksList"); list.innerHTML = "";
-    const here = location.hostname;
-    const add = (url, title, sub, badge, mark) => {
-      const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener";
-      const t = h("span"); t.append(h("b", "", title), h("small", "", sub));
-      a.append(badge, t); if (mark) a.append(h("em", "", "You're here"));
-      list.append(a);
-    };
     const jg = h("div", "jg-head"), chips = h("div", "jg-chips");
     for (const id of ORDER) { const c = h("span", "", GAMES[id].short); c.style.background = GAMES[id].color; chips.append(c); }
     jg.append(h("div", "jg-title", "Jaden's Games"), h("div", "jg-sub", "One account for all of them · a free gift the first time you open each one"), chips);
     list.append(jg);
-    list.append(h("div", "lk-h", "Our games: one online list and one chat"));
-    for (const id of ORDER) {
-      const g = GAMES[id], b = h("span", "hub-ic", g.short); b.style.background = g.color;
-      add(gameHref(id), g.name, g.blurb + " · " + g.url.replace("https://", "").replace(/\/$/, ""), b, id === "nitro" && here === "nitropitch.app");
-      if (id !== "nitro") list.lastChild.addEventListener("click", e => openGameLink(e, id));
-    }
-    list.append(h("div", "lk-h", "Other Nitro Pitch links"));
-    for (const host of GAME_LINKS) add("https://" + host + "/", host.split(".")[0], host, icon("link"), here === host);
+    const groups = h("div");
+    list.append(groups);
+    window.renderGameDirectory(groups, "nitro", gameHref, openGameLink);
     setTxt("linksTitle", "Links");
-    { const intro = $("linksPop").querySelector(".cf-box > p"); if (intro) intro.textContent = "All our games, and every address Nitro Pitch is on (if one is slow or blocked, try another):"; }
+    const intro = $("linksPop").querySelector(".cf-box > p");
+    if (intro) intro.textContent = "Choose a game to see its websites.";
     $("linksPop").hidden = false;
-    if (navByKey) { const a = list.querySelector("a"); if (a) a.focus(); }
+    if (navByKey) { const a = list.querySelector("summary"); if (a) a.focus(); }
   };
 
   // ---- Jaden's Games: one account for all our games, and a once-per-account Crossover gift for coming from one
