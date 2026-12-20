@@ -1,14 +1,29 @@
-// Keep the cross-game link available without taking space away from Play.
+// Keep both crossover offers inside the home screen, away from the match HUD.
 (() => {
-  const nav = document.querySelector("#home .nav");
-  if (!nav) return;
-  const link = document.createElement("a");
-  link.id = "npBz";
-  link.href = "https://blastzone.bio/?from=nitro";
-  link.target = "_blank";
-  link.rel = "noopener";
-  link.textContent = "Play Blast Zone ↗";
-  link.setAttribute("aria-label", "Play Blast Zone (opens in a new tab)");
-  link.addEventListener("click", event => window.npGameLink?.open(event, "blastzone"));
-  nav.append(link);
+  function promo(game, name, heading, reward, action) {
+    const link = document.createElement("a");
+    link.className = "np-promo " + game;
+    link.href = game === "blastzone" ? "https://blastzone.bio/?from=nitro" : "https://redlinebike.world/?from=nitro";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.innerHTML = `
+      <img src="/images/${game}.webp" alt="">
+      <span>
+        <small>${heading}</small>
+        <strong>${name} ↗</strong>
+        <b>${reward}</b>
+        ${action}
+      </span>`;
+    link.addEventListener("click", event => window.npGameLink?.open(event, game));
+    return link;
+  }
+
+  const blast = promo("blastzone", "Blast Zone", "Our #1 game", "2,500 coins + 3 items",
+    "Sign in with the same account for a free crossover gift.");
+  blast.id = "npBz";
+  document.querySelector("#home #navSettings")?.after(blast);
+
+  const ride = promo("redline", "REDLINE", "Motorcycle racing", "25,000 credits + 2 paints",
+    "Play from here for a free crossover gift.");
+  document.querySelector("#home #partyCodeBox")?.after(ride);
 })();

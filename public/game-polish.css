@@ -197,8 +197,45 @@ body.np-viewing #boost,body.np-viewing #help{display:none!important}
 #home .nb:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #home .nb:not(.big):hover,#home .nb:not(.big):focus-visible{background:#243550!important}
 #home .nb:not(.big) b{font-size:clamp(16px,2vw,22px);letter-spacing:.025em}
-#npBz{align-self:flex-start;color:var(--dim);font:600 13px/1.5 var(--ui);text-decoration:none;padding:6px 8px}
-#npBz:hover,#npBz:focus-visible{color:var(--gold);text-decoration:underline}
+#home .np-promo {
+  --accent: #ffd064;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: stretch;
+  color: #ebf3ff;
+  background: linear-gradient(110deg, #183762, #101b2e 80%);
+  border: 1px solid #779edb75;
+  border-left: 3px solid var(--accent);
+  border-radius: 7px;
+  overflow: hidden;
+  font: 500 14px/1.18 var(--ui);
+  text-decoration: none;
+  text-align: left;
+}
+#home .np-promo.redline {
+  --accent: #ff9a92;
+  background: linear-gradient(110deg, #562027, #1a1421);
+  margin: 0 10px 10px;
+}
+#home .np-promo:hover, #home .np-promo:focus-visible { border-color: var(--accent); filter: brightness(1.14); }
+.np-promo img { width: 31%; min-width: 0; object-fit: cover; }
+.np-promo > span { flex: 1; padding: 7px 6px 7px 0; }
+.np-promo small { display: block; color: var(--accent); text-transform: uppercase; font-weight: 800; letter-spacing: .08em; }
+.np-promo strong { display: block; font-size: 21px; line-height: 1.1; text-transform: uppercase; font-style: italic; }
+.np-promo b { display: block; color: #ffda89; margin: 2px 0; }
+.np-phone #home .np-promo { grid-column: 1 / -1; }
+@media (min-width: 981px) and (max-height: 730px) {
+  #home .nav { gap: 7px; padding-bottom: 0; }
+  #home .nav .nb { height: clamp(38px, 8vh, 54px); }
+  #home .nav .nb.big { height: clamp(46px, 10vh, 68px); }
+  #home #party { gap: 6px; }
+  #home #partyList { padding: 2px 6px; }
+  #home #partyList .pm { padding-block: 2px; min-height: 36px; }
+  #home .pcode { padding-block: 5px; gap: 4px; margin-bottom: 6px; }
+  #home .np-promo { font-size: 13px; }
+  #home .np-promo > span { padding-block: 4px; }
+}
 /* clan card (Players Online › a player's clan): the members list scrolls inside the card */
 #clanCardPop .ad-card{max-height:min(88vh,calc(100dvh - 32px));overflow:hidden}
 #clanCardPop #ccBody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding-right:4px}

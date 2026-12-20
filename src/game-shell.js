@@ -298,7 +298,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122009;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122010;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -370,7 +370,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.102\",\n  \"title\": \"Update 5.102 · Kickoffs and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.103\",\n  \"title\": \"Update 5.103 · Kickoffs and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
