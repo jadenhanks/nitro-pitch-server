@@ -1,5 +1,7 @@
 # Nitro Pitch release requirements
 
+These requirements apply to every agent updating Nitro Pitch or its website. Include patch notes in the same release and verify that players will see the new entry before publishing.
+
 The owner requires patch notes and the existing refresh notification for every published game update. Apply this to UI, gameplay, server, migration, and player-facing bug fixes. Group changes released together into one release.
 
 Before publishing:
