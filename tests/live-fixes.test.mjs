@@ -114,6 +114,19 @@ test('match results that cannot be saved keep waiting for confirmations, then sa
  // an outright rejection is reported with its reason
  fails=0;c.window.NPProgressAPI.call=async()=>{const e=new Error('Match statistics failed validation');e.status=422;throw e;};c.match.mid='m2';c.screen='menu';
  await c.over();assert(toasts.some(t=>/Couldn't save this match: Match statistics failed validation/.test(t)));assert(reports.some(t=>/Match statistics failed validation/.test(t)));
+ // Recovery keeps the original claim ID across a not-ready response, then clears it on success.
+ const pendingKey='np-pending-rewards:u', pending={id:'stable-id',mid:'late',room:'np-m-test'};
+ store.set(pendingKey,JSON.stringify([pending]));
+ let scheduled;
+ c.setTimeout=fn=>{scheduled=fn;return 1;};
+ const beforeReports=reports.length;
+ c.window.NPProgressAPI.call=async(a,row)=>{assert.equal(row.id,pending.id);throw Object.assign(new Error('Match result is not ready'),{status:409});};
+ await c.NPSecure.recover();
+ assert.equal(JSON.parse(store.get(pendingKey))[0].id,pending.id);
+ assert.equal(reports.length,beforeReports);assert.equal(typeof scheduled,'function');
+ c.window.NPProgressAPI.call=async(a,row)=>{assert.equal(row.id,pending.id);return {profile:{},result:{xpGain:20}};};
+ scheduled();await new Promise(r=>setImmediate(r));assert.deepEqual(JSON.parse(store.get(pendingKey)),[]);
+ c.setTimeout=fn=>{fn();return 0;};
  // free play starts no practice session (it used to block the next match's session for 20 s)
  calls.length=0;c.mode='offline';c.matchKind=()=> 'free';c.window.NPProgressAPI.call=async a=>{calls.push(a);return {};};c.begin();await new Promise(r=>setImmediate(r));
  assert(!calls.includes('session-start'));

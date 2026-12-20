@@ -26,8 +26,41 @@ const NPSecure = (() => {
  setInterval(()=>{if(!active()||!dbOk||mode!=='offline'||paused||freePlay||training||viewer||!['play','countdown','goal','replay'].includes(match.ph)||practiceMid!==match.mid||tickBusy)return;tickBusy=true;api.call('session-tick',{id:crypto.randomUUID(),mid:match.mid}).catch(()=>{}).finally(()=>{tickBusy=false;});},10000);
  const oldOver=onMatchOver;
  async function claim(row){const result=await api.call('match',row);apply(result.profile);pendingWrite(pendingRead().filter(x=>x.id!==row.id));return result;}
- let recovering=false;
- async function recover(){if(recovering)return;recovering=true;try{for(const row of pendingRead()){try{const r=await claim(row);toast('Match rewards saved: +'+r.result.xpGain+' XP');}catch(e){if([409,422].includes(e.status)&&!String(e.message).includes('Waiting')){pendingWrite(pendingRead().filter(x=>x.id!==row.id));if(!/already been saved/.test(e.message))noteFailure('recover',e);}}}}finally{recovering=false;}}
+ const waitingForResult=e=>/Waiting|not ready/i.test(e?.message||'');
+ let recoveryTimer=null, recoveryDelay=5000, recoveringOwner=null;
+ function retryRecovery(){
+  if(recoveryTimer!==null)return;
+  recoveryTimer=setTimeout(()=>{recoveryTimer=null;if(active())recover();},recoveryDelay);
+  recoveryDelay=Math.min(recoveryDelay*2,300000);
+ }
+ async function recover(){
+  const owner=uid();
+  if(!owner||recoveringOwner===owner)return;
+  recoveringOwner=owner;
+  let retry=false;
+  try{
+   for(const row of pendingRead()){
+    if(uid()!==owner)return;
+    // Older saved rows have no timestamp. Give them a full recovery window from their first retry.
+    if(!row.queuedAt){row.queuedAt=Date.now();pendingWrite(pendingRead().map(x=>x.id===row.id?row:x));}
+    try{
+     const r=await claim(row);
+     if(uid()===owner)toast('Match rewards saved: +'+r.result.xpGain+' XP');
+    }catch(e){
+     if(uid()!==owner)return;
+     const waiting=waitingForResult(e);
+     if(waiting&&Date.now()-row.queuedAt<86400000){retry=true;continue;}
+     if(waiting||[409,422].includes(e.status)){
+      pendingWrite(pendingRead().filter(x=>x.id!==row.id));
+      if(!/already been saved/.test(e.message))noteFailure('recover',waiting?new Error('Match confirmation expired'):e);
+     }else if(!e.status||e.status===429||e.status>=500){retry=true;}
+    }
+   }
+  }finally{
+   if(recoveringOwner===owner)recoveringOwner=null;
+   if(uid()===owner){if(retry)retryRecovery();else recoveryDelay=5000;}
+  }
+ }
  onMatchOver=async function(){
   if(!active()||['free','training','viewer'].includes(matchKind())||![0,1].includes(me.team)||spec)return oldOver();
   const mid=match.mid,kind=matchKind(),win=match.s[0]===match.s[1]?-1:match.s[0]>match.s[1]?0:1;
@@ -35,7 +68,7 @@ const NPSecure = (() => {
   const roster=teamRoster(),mvp=boardRows($('postBody'),roster,true);$('postSaveRp').hidden=!(replay.clip&&replay.clip.length>=10&&replay.savedClip!==replay.clip);
   lastResult=null;showPost(win);$('postXpTotal').textContent='Saving rewards…';$('postXp').textContent='Checking the match result. You can stay here or return to the menu.';
   const old=pendingRead().find(x=>x.mid===mid&&x.room===(mode==='online'?gameCode:null));
-  const row=old||{id:crypto.randomUUID(),mid,room:mode==='online'?gameCode:null,clanId:clan.id||null,score:[match.s[me.team],match.s[1-me.team]],st:match.st[myKey()]||[0,0,0,0,0,0],mvp:mvp===myKey()};
+  const row=old||{id:crypto.randomUUID(),queuedAt:Date.now(),mid,room:mode==='online'?gameCode:null,clanId:clan.id||null,score:[match.s[me.team],match.s[1-me.team]],st:match.st[myKey()]||[0,0,0,0,0,0],mvp:mvp===myKey()};
   if(!old)pendingWrite([...pendingRead(),row]);
   const room=game,score=match.s.slice();let error;
   // An online result needs a confirmation from each team: keep trying while the room waits for one (after 90 s the
@@ -50,13 +83,13 @@ const NPSecure = (() => {
     lobbyPresence();return;
    }catch(e){
     error=e;if(e.status===422)break;
-    const waiting=/Waiting|not ready/.test(e.message||'');
+    const waiting=waitingForResult(e);
     if(waiting?Date.now()-started>100000:attempt>=7)break;
     if(waiting&&match.mid===mid&&screen==='post')$('postXp').textContent='Waiting for the other team to confirm the result…';
     await new Promise(resolve=>setTimeout(resolve,waiting?3000:1200));
    }
   }
-  noteFailure('claim',error);
+  if(waitingForResult(error))retryRecovery();else noteFailure('claim',error);
   if(match.mid!==mid||screen!=='post')return;
   $('postXpTotal').textContent='Rewards not saved yet';$('postXp').replaceChildren(h('p','note',"Couldn't save this match: "+(error?.message||'Try again when your connection is back.')));
   const retry=sbtn('Retry saving rewards','sm pri',()=>{retry.disabled=true;onMatchOver();});$('postXp').append(retry);

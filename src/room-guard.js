@@ -17,7 +17,9 @@ export function validGame(g){
 export function validHit(h){return h==null||(typeof h==='object'&&Number.isInteger(h.n)&&h.n>=0&&['p','v'].every(k=>Array.isArray(h[k])&&h[k].length===3&&h[k].every(x=>finite(x,k==='p'?350:180)))&&(!h.w||Array.isArray(h.w)&&h.w.length===3&&h.w.every(x=>finite(x,100))));}
 export function rankedRules(g,room){return /^np-m-/.test(room||'')&&g.rk===1&&g.mm===1&&[1,2,3].includes(g.pl)&&Array.isArray(g.mut)&&[0,1,2,3,5,6].every(i=>g.mut[i]===0);}
 export function resultEvidence(record,uid,now=Date.now()){
- if(!record||!record.final||record.invalid||now-record.ended>86400000)throw new Error('Match result is not ready');
+ if(record?.invalid)throw new Error('Match record failed validation');
+ if(record?.ended&&now-record.ended>86400000)throw new Error('Match confirmation expired');
+ if(!record||!record.final)throw new Error('Match result is not ready');
  const member=record.roster.find(x=>x.uid===uid);if(!member)throw new Error('You were not in this match');
  if(record.ended-record.started<20000)throw new Error('Match was too short for rewards');
  const g=record.final,elapsed=(record.ended-record.started)/1000;

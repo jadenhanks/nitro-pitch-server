@@ -38,6 +38,41 @@ import ballPhysics from "./ball-physics.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `const sfx = (() => {`,
+    after: `/* NP_MENU_MUSIC */
+const sfx = (() => {`
+  },
+  {
+    before: `addEventListener("pointerdown", () => sfx.init(), { capture: true });
+addEventListener("keydown", () => sfx.init(), { capture: true });`,
+    after: ``
+  },
+  {
+    before: `let r = null, sc = null, cam = null;
+  function setup()`,
+    after: `let r = null, sc = null, cam = null, previewsUnavailable = false;
+  function setup()`
+  },
+  {
+    before: `if (CarLib.thumb) { try { src = CarLib.thumb`,
+    after: `if (!previewsUnavailable && CarLib.thumb) { try { src = CarLib.thumb`
+  },
+  {
+    before: `      if (!r) setup();
+      const m = buildCarMesh`,
+    after: `      if (!r && !previewsUnavailable) {
+        try { setup(); } catch { previewsUnavailable = true; r = null; }
+      }
+      if (!r) {
+        const g = cv.getContext("2d");
+        g.fillStyle = "#a7c4de"; g.textAlign = "center"; g.font = "16px sans-serif";
+        g.fillText(CARS[i]?.name || "Car", cv.width / 2, cv.height / 2);
+        return;
+      }
+      const m = buildCarMesh`
+  },
+
+  {
     before: `L = 5120 * UU, H = 2048 * UU`,
     after: `L = 5120 * UU, H = 2112 * UU`
   },
@@ -112,7 +147,32 @@ addEventListener("pointercancel", e => {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));`,
     after: `// WebGL antialiasing is fixed at context creation. High still has its own multisampled bloom target.
 const chromeOS = /\\bCrOS\\b/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Chrome OS";
-const renderer = new THREE.WebGLRenderer({ antialias: !chromeOS, powerPreference: "high-performance" });
+function createMatchRenderer() {
+  const canvas = document.createElement("canvas");
+  for (const options of [{ antialias: !chromeOS, powerPreference: "high-performance" }, { antialias: false, powerPreference: "default" }]) {
+    for (const type of ["webgl2", "webgl"]) {
+      try {
+        const context = canvas.getContext(type, { ...options, alpha: true, depth: true, stencil: true });
+        if (context) return new THREE.WebGLRenderer({ canvas, context });
+      } catch {}
+    }
+  }
+  return null;
+}
+const renderer = createMatchRenderer();
+if (!renderer) {
+  const panel = document.createElement("dialog");
+  const heading = document.createElement("h2"), message = document.createElement("p"), retry = document.createElement("button");
+  heading.textContent = "3D graphics unavailable";
+  message.textContent = "Close other game tabs and try again. If this keeps happening, check that graphics acceleration is enabled in your browser.";
+  retry.textContent = "Try again"; retry.className = "sbtn"; retry.onclick = () => location.reload();
+  panel.setAttribute("aria-label", heading.textContent);
+  panel.append(heading, message, retry); document.body.append(panel);
+  if (typeof panel.showModal === "function") panel.showModal(); else panel.setAttribute("open", "");
+  return;
+}
+addEventListener("pointerdown", () => sfx.init(), { capture: true });
+addEventListener("keydown", () => sfx.init(), { capture: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, chromeOS ? 1 : 2));`
   },
   {
@@ -298,7 +358,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122010;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122011;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -370,7 +430,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.103\",\n  \"title\": \"Update 5.103 · Kickoffs and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.104\",\n  \"title\": \"Update 5.104: Match rewards and startup fixes\",\n  \"notes\": [\n    \"Pending match rewards retry while the server finishes checking your result.\",\n    \"Menu music starts reliably, and the game tries a lighter graphics setup when the first one fails.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -1627,5 +1687,5 @@ export function applyGameFixes(html) {
   }
   parts.push(html.slice(cursor));
   html = parts.join('');
-  return html.replace("/* NP_DRIVING_UPDATES */", () => drivingUpdates).replace("/* NP_GRAPHICS */", () => graphics).replace("/* NP_SECURE_PROGRESS */", () => secureProgress).replace("/* NP_PLAYER_FEATURES */", () => playerFeatures).replace("/* NP_GAME_POLISH */", () => gamePolish).replace("/* NP_MATCH_EXPERIENCE */", () => matchExperience).replace("/* NP_PHONE_CONTROLS */", () => phoneControls).replace("/* NP_TOUCH_INPUT */", () => touchInput).replace("/* NP_CLAN_EMBLEMS */", () => clanEmblems).replace("/* NP_MOBILE_MENUS */", () => mobileMenus).replace("/* NP_INVITE_ALERTS */", () => inviteAlerts).replace("/* NP_SEASON_UPDATE */", () => [seasonUpdate, seasonRewards, seasonTools, snowdrift, margay, paintsUi, adminMmr, adminRestore, saveWarning, menuMusic, moderationScript, moderationUi, privateMessages, menuLayout, blastzonePromo, shopCatalogScript, shopUi, "/* NP2D-START (website only: the CrazyGames build removes this block) */", gameAds, gameHub, sideswipe, sideswipeMenu, "/* NP2D-END */"].join("\n"));
+  return html.replace("/* NP_MENU_MUSIC */", () => menuMusic).replace("/* NP_DRIVING_UPDATES */", () => drivingUpdates).replace("/* NP_GRAPHICS */", () => graphics).replace("/* NP_SECURE_PROGRESS */", () => secureProgress).replace("/* NP_PLAYER_FEATURES */", () => playerFeatures).replace("/* NP_GAME_POLISH */", () => gamePolish).replace("/* NP_MATCH_EXPERIENCE */", () => matchExperience).replace("/* NP_PHONE_CONTROLS */", () => phoneControls).replace("/* NP_TOUCH_INPUT */", () => touchInput).replace("/* NP_CLAN_EMBLEMS */", () => clanEmblems).replace("/* NP_MOBILE_MENUS */", () => mobileMenus).replace("/* NP_INVITE_ALERTS */", () => inviteAlerts).replace("/* NP_SEASON_UPDATE */", () => [seasonUpdate, seasonRewards, seasonTools, snowdrift, margay, paintsUi, adminMmr, adminRestore, saveWarning, moderationScript, moderationUi, privateMessages, menuLayout, blastzonePromo, shopCatalogScript, shopUi, "/* NP2D-START (website only: the CrazyGames build removes this block) */", gameAds, gameHub, sideswipe, sideswipeMenu, "/* NP2D-END */"].join("\n"));
 }

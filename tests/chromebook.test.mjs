@@ -12,7 +12,7 @@ function display(userAgent, devicePixelRatio = 1) {
   });
   const part = (from,to) => html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)));
   vm.runInContext([
-    part('const chromeOS =', 'const renderer = new THREE.WebGLRenderer'),
+    part('const chromeOS =', 'function createMatchRenderer()'),
     'let displayReady = false; function resize(){globalThis.ratio=displayRatio(); changes++;}',
     part('let perfLite = chromeOS','const SLIDERS ='),
     part('// Auto graphics: shed','function frame(t)'),
@@ -49,4 +49,17 @@ test('manual graphics stay fixed and desktop Auto handles sustained slow frames'
     assert.equal(d.ratio,ratio);
     assert.equal(d.beams.visible,quality!==0);
   }
+});
+
+test('renderer retries a lightweight context and handles unavailable graphics before audio starts',()=>{
+ const code=html.slice(html.indexOf('function createMatchRenderer()'),html.indexOf('renderer.setPixelRatio(',html.indexOf('function createMatchRenderer()')));
+ function boot(allowFallback){
+  const tries=[],listeners=[],panels=[];
+  const document={createElement(tag){return tag==='canvas'?{getContext(type,opts){tries.push([type,opts.antialias]);return allowFallback&&!opts.antialias&&type==='webgl'?{}:null;}}:{setAttribute(){},append(){},showModal(){this.open=true;}};},body:{append(p){panels.push(p);}}};
+  vm.runInNewContext('(()=>{'+code+'})()', {document,chromeOS:false,THREE:{WebGLRenderer:class{}},addEventListener:event=>listeners.push(event)});
+  return {tries,listeners,panels};
+ }
+ const ok=boot(true);assert.deepEqual(ok.tries,[['webgl2',true],['webgl',true],['webgl2',false],['webgl',false]]);assert.equal(ok.panels.length,0);assert.equal(ok.listeners.length,2);
+ const fail=boot(false);assert.equal(fail.panels[0].open,true);assert.equal(fail.listeners.length,0);
+ assert.ok(html.indexOf('let npTrackFailed')<html.indexOf('const sfx ='));
 });
