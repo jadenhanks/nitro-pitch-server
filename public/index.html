@@ -479,18 +479,33 @@ kbd{font-family:var(--ui);font-weight:700;font-size:11px;letter-spacing:.04em;co
 .fb-tip{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;color:#e6d9a8;background:rgba(255,212,81,.07);border:1px solid rgba(255,212,81,.25);border-radius:8px;padding:7px 10px}.fb-tip b,.fb-tip .ic{color:var(--gold)}.fb-tip .ic{display:inline-grid;flex:0 0 auto;margin-top:1px}.fb-tip .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .xp-give{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0 10px}.xp-give input.t{width:110px;padding:5px 8px}.xp-give input.t.note{width:200px}
 #fbPop textarea,#repPop textarea{min-height:140px;resize:vertical}
-#adminPop{position:fixed;inset:0;z-index:62;display:grid;place-items:center;background:rgba(3,6,14,.65);padding:16px}
-#adminPop .ad-card{width:min(760px,100%);max-height:88vh;display:flex;flex-direction:column;background:rgba(9,15,32,.98);border:1px solid rgba(150,180,255,.3);border-radius:14px;padding:18px}
-#adminPop .ad-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-#adminPop .ad-head b{font-family:"Russo One",Impact,sans-serif;font-weight:400;font-size:24px;color:#ffd451}
-#adminPop .ad-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-#adminPop .ad-body{overflow:auto;min-height:120px}
-#adminPop table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
-#adminPop th{text-align:left;color:#8d9bbd;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:4px 6px}
-#adminPop td{padding:5px 6px;border-top:1px solid rgba(150,180,255,.15)}
-#adminPop td.x{white-space:nowrap;text-align:right}
-#adminPop tr.sus td{color:#ff9aa4}
-#adminPop textarea{width:100%;min-height:80px;background:rgba(0,0,0,.35);color:inherit;border:1px solid rgba(150,180,255,.25);border-radius:8px;padding:8px;font:inherit}
+#adminPop { position:fixed; inset:0; z-index:62; display:grid; place-items:center; padding:clamp(8px,2vw,28px); background:rgba(3,8,18,.86); }
+#adminPop .ad-card { box-sizing:border-box; width:min(1150px,100%); height:min(850px,100%); min-height:0; min-width:0; display:flex; flex-direction:column; gap:12px; padding:clamp(12px,2vw,24px); border:1px solid #324761; border-radius:14px; background:#0a1423; color:#eaf3ff; }
+#adminPop .ad-head { display:flex; justify-content:space-between; align-items:center; }
+#adminPop .ad-head h2 { margin:0; font:italic 800 clamp(23px,3vw,36px)/1.1 "Russo One",Impact,sans-serif; color:#f3f8ff; }
+#adminPop .ad-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0; }
+#adminPop .ad-stats div { padding:8px 12px; border:1px solid #30445d; border-radius:8px; background:#132237; }
+#adminPop .ad-stats dt { color:#abbdd2; font-size:12px; }
+#adminPop .ad-stats dd { margin:3px 0 0; color:#7bd5ff; font:italic 800 24px/1.1 "Russo One",Impact,sans-serif; }
+#adminPop .ad-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:0; flex:none; }
+#adminPop .ad-tabs .lbt { flex:none; width:auto; margin:0; padding:8px 13px; border:1px solid #38516d; border-radius:7px; color:#d4e5f5; background:#16263a; font:700 15px/1.2 system-ui,sans-serif; transform:none; }
+#adminPop .ad-tabs .lbt.on { border-color:#62caff; color:#061726; background:#70cfff; }
+#adminPop .ad-tabs .lbt:focus-visible { outline:2px solid #ffd451; outline-offset:2px; }
+#adminPop .ad-body { min-width:0; min-height:0; flex:1; overflow:auto; padding:12px; border:1px solid #30445d; border-radius:8px; background:#0e1c2d; overscroll-behavior:contain; }
+#adminPop table { width:100%; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; font-size:14px; }
+#adminPop th { position:sticky; top:-12px; z-index:1; text-align:left; background:#15283d; color:#a7bfd6; font-size:11px; text-transform:uppercase; letter-spacing:.06em; padding:9px; }
+#adminPop td { padding:8px 9px; border-bottom:1px solid #25384e; }
+#adminPop td.x { white-space:nowrap; text-align:right; }
+#adminPop tr.sus td { color:#ff9aa4; }
+#adminPop textarea { width:100%; min-height:80px; background:#0a1423; color:inherit; border:1px solid #38516d; border-radius:8px; padding:8px; font:inherit; }
+#adminPop #adMsg:empty { display:none; }
+@media (max-width:650px), (max-height:520px) {
+  #adminPop { padding:0; }
+  #adminPop .ad-card { border-radius:0; gap:8px; }
+  #adminPop .ad-tabs { flex-wrap:nowrap; overflow-x:auto; padding:3px 2px; }
+  #adminPop .ad-stats div { padding:6px 8px; }
+}
+@media (max-height:420px) { #adminPop .ad-stats { display:none; } }
 /* lobby chat (main menu, under PARTY): fills the rest of the column; the message list scrolls inside it */
 #party.side>.panel.lchat{flex:1 1 0;min-height:0}   /* shrinks to fit the screen: the message list scrolls, the side panel doesn't */
 .lc-wrap{position:relative;flex:1 1 0;min-height:72px}
@@ -2401,9 +2416,14 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 <div id="rejoinBar" hidden role="status"><span>Your match is still going</span><button class="sbtn xs pri" id="rejoinBtn" type="button"><span>Rejoin</span></button><button class="sbtn xs" id="rejoinX" type="button" aria-label="Don't rejoin"><span>✕</span></button></div>
 <div id="annBar" hidden role="status"><span id="annText"></span><button class="sbtn xs" id="annClose" type="button" aria-label="Close"><span>✕</span></button></div>
 <div id="adminPop" hidden role="dialog" aria-modal="true" aria-label="Admin panel"><div class="ad-card">
-  <div class="ad-head"><b>Admin panel</b><button class="sbtn xs" id="adClose" type="button"><span>Close</span></button></div>
-  <div class="ad-tabs"><button type="button" class="lbt on" data-ad="players">Players</button><button type="button" class="lbt" data-ad="bans">Bans</button><button type="button" class="lbt" data-ad="reports">Reports</button><button type="button" class="lbt" data-ad="feedback">Feedback</button><button type="button" class="lbt" data-ad="clans">Clans</button><button type="button" class="lbt" data-ad="give">Give items</button><button type="button" class="lbt" data-ad="announce">Announcement</button><button type="button" class="lbt" data-ad="online">Online now</button></div>
-  <div id="adBody" class="ad-body"></div><div class="status" id="adMsg"></div>
+  <div class="ad-head"><h2>Admin panel</h2><button class="sbtn xs" id="adClose" type="button"><span>Close</span></button></div>
+  <dl class="ad-stats">
+    <div><dt>Online now</dt><dd id="adStatOnline">–</dd></div>
+    <div><dt>Recent reports</dt><dd id="adStatReports">–</dd></div>
+    <div><dt>Recent feedback</dt><dd id="adStatFeedback">–</dd></div>
+  </dl>
+  <div class="ad-tabs" role="group" aria-label="Admin tools"><button type="button" class="lbt on" data-ad="players">Players</button><button type="button" class="lbt" data-ad="bans">Bans</button><button type="button" class="lbt" data-ad="reports">Reports</button><button type="button" class="lbt" data-ad="feedback">Feedback</button><button type="button" class="lbt" data-ad="clans">Clans</button><button type="button" class="lbt" data-ad="give">Give items</button><button type="button" class="lbt" data-ad="announce">Announcement</button><button type="button" class="lbt" data-ad="online">Online now</button></div>
+  <div id="adBody" class="ad-body"></div><div class="status" id="adMsg" role="status"></div>
 </div></div>
 <div id="fbPop" hidden role="dialog" aria-modal="true" aria-labelledby="fbTitle"><div class="ad-card">
   <div class="ad-head"><b id="fbTitle">Send feedback</b><button class="sbtn xs" id="fbClose" type="button"><span>Close</span></button></div>
@@ -15869,6 +15889,7 @@ function renderMenuChrome() {
   if (emb._k !== bi) { emb._k = bi; emb.src = Ranked.emblemURL(bi, 112); emb.alt = emb.title = bi >= 0 ? "Best rank: " + Ranked.RANKS[bi].name : "Unranked"; }
   const n = roomApi && onlineOk ? roomApi.peers().length : 0;
   $("onlineCount").querySelector("b").textContent = roomApi && onlineOk ? n : "–";
+  $("adStatOnline").textContent = $("onlineCount").querySelector("b").textContent;
   $("onlineCount").classList.toggle("off", !roomApi || !onlineOk);
   $("onlineCount").lastChild.textContent = roomApi && onlineOk ? " online" : " offline";
   renderSoundBtn();
@@ -15890,7 +15911,7 @@ $("friendsBtn").onclick = () => {
 };
 $("onlineClose").onclick = () => { $("onlinePop").hidden = true; };
 // other links to the game (the same game and accounts on every one); the one you're on is marked
-const GAME_LINKS = ["nitropitch.bibleway.workers.dev", "nitro-pitch.bibleway.workers.dev", "yo.bibleway.workers.dev", "hi.bibleway.workers.dev"];
+const GAME_LINKS = ["nitropitch.app", "goalsrush.site", "badboyman.fun"];
 $("linksBtn").onclick = () => {
   const box = $("linksList"); box.innerHTML = "";
   for (const host of GAME_LINKS) {
@@ -17849,6 +17870,8 @@ function adminInbox(on) {
   let first = true;
   inboxOff = A.admin.watchInbox(({ reports, feedback }) => {
     const ms = x => x.at && x.at.toMillis ? x.at.toMillis() : 0;
+    $("adStatReports").textContent = String(reports.length);
+    $("adStatFeedback").textContent = String(feedback.length);
     const fresh = reports.filter(r => ms(r) > inboxSeen).map(r => ({ t: ms(r), s: "New report: " + (r.byName || "someone") + " reported " + (r.name || "a player") + (r.reason ? " (" + String(r.reason).slice(0, 60) + ")" : "") }))
       .concat(feedback.filter(f => ms(f) > inboxSeen).map(f => ({ t: ms(f), s: "New " + (f.kind === "bug" ? "bug report" : f.kind === "idea" ? "idea" : "feedback") + " from " + (f.byName || "someone") + ": " + String(f.text || "").slice(0, 70) })));
     inboxNew = fresh.length; adminBadge();

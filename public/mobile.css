@@ -94,7 +94,7 @@
 .np-phone .pn-head,.np-phone .pn-list,.np-phone .pn-foot{padding:12px!important}.np-phone .pn-list li{font-size:13px}.np-phone #unlockList{max-height:none;grid-template-columns:repeat(2,minmax(0,1fr))!important}
 .np-phone #partyInv{top:auto;bottom:calc(12px + var(--np-bottom));right:12px;max-height:calc(100dvh - 24px);overflow:auto}
 .np-phone #board{padding:12px;pointer-events:auto;touch-action:pan-x pan-y}.np-phone .sb{max-height:calc(100dvh - 24px);overflow:auto;padding:10px}
-.np-board-close{display:none}.np-phone .np-board-close{display:block;position:sticky;left:0;margin-bottom:10px}
+.np-board-close{display:block;pointer-events:auto;position:sticky;left:0;margin-bottom:10px}
 .np-phone #searchBar{top:auto;bottom:calc(30px + var(--np-bottom));width:calc(100% - 32px);max-width:440px;left:50%}.np-phone #searchBar.ig{top:calc(64px + var(--np-top));bottom:auto;left:12px;transform:none;max-width:240px}
 .np-phone .sb-in{height:48px;gap:8px;padding:0 8px 0 12px;transform:none;border-radius:8px}.np-phone .sb-in>*{transform:none}.np-phone .sb-txt small{font-size:10px}.np-phone .sb-x{min-width:44px;min-height:44px}
 .np-phone #menu.srch .scr,.np-phone #menu.srch #garage,.np-phone #menu.srch #playlists{padding-bottom:calc(94px + var(--np-bottom))}.np-phone #menu.srch .actbar,.np-phone #menu.srch .gfoot{bottom:58px;padding-bottom:10px}

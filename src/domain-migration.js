@@ -61,8 +61,10 @@ export async function migrationFetch(request, env) {
   if (path === '/__migration/export' && old) return shell('export');
   if (path === '/__migration/finish' && current) return shell('finish');
   if (path.startsWith('/__migration/')) return json({error:'Not found'},404);
-  // The old workers.dev address is its own copy of the game again (no redirect to nitropitch.app): both addresses
-  // serve the same game, the same accounts and the same online matches. Only the /__migration/ save-move pages above remain.
+  if (['GET', 'HEAD'].includes(request.method) && ['/', '/index', '/index/', '/index.html'].includes(path)) {
+    if (old) return shell('entry', path + url.search);
+    if (url.hostname.endsWith('.bibleway.workers.dev')) return redirect(NEW_ORIGIN + path + url.search);
+  }
   return null;
 }
 

@@ -21,7 +21,7 @@ const physics = [
   part('const NPDrive = (() =>', 'const npPreviousCamera='),
   part('const STEP = 1 / 120;', 'const MAX_FRAME ='),
   '({makeBall, makeCar, resetCar, stepCar, kickSpot, kickBallPos, stepBall, resolveBallContacts,',
-  '  setBallRules, predictHostBall, scoringTeam, W, L, GW, GH, BR, BALL_MARGIN, BALL_MAX, BALL_WMAX, STEP})'
+  '  setBallRules, predictHostBall, scoringTeam, W, L, H, GW, GH, BR, BALL_MARGIN, BALL_MAX, BALL_WMAX, STEP})'
 ].join('\n');
 
 function fixture() {
@@ -113,6 +113,19 @@ test('a fast shot clips either post, a clear shot scores, and a delayed snapshot
   const p = f.predictHostBall([f.W - 3, 12, 0, 60, 0, 0, 0, 0, 0], 0.1);
   assert.ok(p.p.x < f.W - f.BR && p.v.x < -25);
   assert.equal(f.ball.floorFrame, undefined);
+});
+
+test('a ceiling rebound uses the actual arena height for both the match and the remote prediction', () => {
+  const f = fixture(), b = restingBall(f);
+  b.p.set(0, f.H - f.BR - 1, 0);
+  b.v.set(14, 48, 3);
+  const packet = [...b.p.toArray(), ...b.v.toArray(), ...b.w.toArray()];
+  f.stepBall(b, f.STEP);
+  assert.ok(b.v.y > 0, 'the ball still has room to rise');
+  for (let i = 1; i < 8; i++) f.stepBall(b, f.STEP);
+  assert.ok(b.p.y < f.H - f.BR && b.v.y < -15);
+  const remote = f.predictHostBall(packet, f.STEP * 8);
+  for (const key of ['p', 'v', 'w']) assert.ok(b[key].distanceTo(remote[key]) < 1e-7);
 });
 
 test('online kickoffs use the oncoming car once, accounting for the trip via the relay', () => {

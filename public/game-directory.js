@@ -1,25 +1,21 @@
-// Render immediately with a bundled directory, then pick up new addresses from Blast Zone.
 (() => {
   const initial = {
-  "blastzone": [
-    "https://blastzone.bio/",
-    "https://dontshowit.up.railway.app/"
-  ],
-  "redline": [
-    "https://redlinebike.world/"
-  ],
-  "nitro": [
-    "https://nitropitch.app/",
-    "https://goalsrush.site/",
-    "https://nitropitch.bibleway.workers.dev/",
-    "https://nitro-pitch.bibleway.workers.dev/",
-    "https://yo.bibleway.workers.dev/",
-    "https://hi.bibleway.workers.dev/"
-  ],
-  "l1s": [
-    "https://last1standing.fun/"
-  ]
-};
+    "blastzone": [
+      "https://blastzone.bio/",
+      "https://chilldude.pro/"
+    ],
+    "redline": [
+      "https://redlinebike.world/"
+    ],
+    "nitro": [
+      "https://nitropitch.app/",
+      "https://goalsrush.site/",
+      "https://badboyman.fun/"
+    ],
+    "l1s": [
+      "https://last1standing.fun/"
+    ]
+  };
   const names = { blastzone: 'Blast Zone', redline: 'REDLINE', nitro: 'Nitro Pitch', l1s: 'Last1Standing' };
   const css = document.createElement('style');
   css.textContent = `
@@ -76,7 +72,7 @@
       }
     }
     update(initial);
-    fetch('https://blastzone.bio/api/hub/websites', {credentials:'omit'}).then(r => r.ok ? r.json() : null)
+    fetch('https://blastzone.bio/api/hub/websites', {credentials:'omit'}).then(r => r.ok && r.headers.get('X-Game-Directory') === 'custom-domains' ? r.json() : null)
       .then(data => { if (data && host.contains(groups.blastzone)) update(data); }).catch(() => {});
   };
 })();

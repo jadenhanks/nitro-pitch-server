@@ -8,7 +8,7 @@ const drivingUpdates=await read('src/driving-updates.txt');
 function fixture(){
  const camera=new THREE.PerspectiveCamera(60,16/9,0.1,1000);
  const ctx=vm.createContext({THREE,V3:THREE.Vector3,Q:THREE.Quaternion,Math,console,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),CARS:[{h:[0.867,0.3866,1.2051],ho:[0,0.415,0.2776]}],me:{team:0,car:null},match:{mut:[0,1],ph:'play'},sfx:{jump(){},whoosh(){}},fx:{emit(){}},camera,mode:'offline',camBlend:0,rearView:false,ballCam:true,ballMesh:{visible:true},ball:{rp:new THREE.Vector3(0,2,20)},settings:{dist:280,height:100,angle:-3,stiff:0.5,fov:105,shake:false},innerWidth:1280,innerHeight:720,spec:null,dropOn:false,DVERT:[],showroomOn:()=>false,nowS:()=>1,paused:false,renderer:{},replay:{active:false}});
- const constants=raw.slice(raw.indexOf('const UU = 0.02;',raw.indexOf('// ---------- Rocket League units')),raw.indexOf('const CARS = CarLib.BODIES.map'));
+ const constants=html.slice(html.indexOf('const UU = 0.02;',html.indexOf('// ---------- Rocket League units')),html.indexOf('const CARS = CarLib.BODIES.map'));
  const surface=raw.slice(raw.indexOf('// ---------- surfaces: floor, ceiling, walls, corners'),raw.indexOf('// ---------- physics (Rocket League'));
  const physics=html.slice(html.indexOf('const lerpTable ='),html.indexOf('let bounceImpact ='));
  const cameraSource=html.slice(html.indexOf('// ---------- camera ----------'),html.indexOf('// ---------- goal knockback'));
@@ -159,4 +159,11 @@ test('swivel speed and transition speed settings change how fast the camera move
  const blendLeft=trans=>{const f=fixture();f.ctx.settings.trans=trans;f.ctx.camBlend=1;for(let i=0;i<12;i++)f.ctx.updateCamera(1/60,i/60);return vm.runInContext('camBlend',f.ctx);};
  assert(blendLeft(2)<blendLeft(0.5));
  const f=fixture();delete f.ctx.settings.trans;delete f.ctx.settings.swivel;for(let i=0;i<30;i++)f.ctx.updateCamera(1/60,i/60);assert(finite(f.camera.position));
+});
+
+test('standard arena has room above the former ceiling',()=>{
+ const f=fixture();assert.equal(f.H,2112*0.02);
+ const normal=new THREE.Vector3();
+ assert.ok(Math.abs(f.arenaSDF(new THREE.Vector3(0,2048*0.02,0),normal)-64*0.02)<1e-8);
+ assert.equal(normal.y,-1);
 });

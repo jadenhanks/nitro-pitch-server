@@ -38,6 +38,60 @@ import ballPhysics from "./ball-physics.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    before: `L = 5120 * UU, H = 2048 * UU`,
+    after: `L = 5120 * UU, H = 2112 * UU`
+  },
+  {
+    before: `let rebind = null;`,
+    after: `let boardDismissed = false;
+function closeMatchBoard() {
+  boardToggle = false;
+  boardHeld = false;
+  boardDismissed = true;
+  $("board").hidden = true;
+}
+function updateBoardHold(pressed) {
+  if (!pressed) boardDismissed = false;
+  boardHeld = pressed && !boardDismissed;
+}
+let rebind = null;`
+  },
+  {
+    before: `if (keyIs("board", e.code)) boardHeld = true;`,
+    after: `if (keyIs("board", e.code) && boardToggle) closeMatchBoard();
+  if (e.code === "Escape" && !$("board").hidden && !paused) {
+    e.preventDefault(); closeMatchBoard(); return;
+  }`
+  },
+  {
+    before: `addEventListener("keyup", e => { keys.delete(e.code); if (keyIs("board", e.code)) boardHeld = false; });
+addEventListener("blur", () => { keys.clear(); boardHeld = false; });`,
+    after: `addEventListener("keyup", e => keys.delete(e.code), true);
+function releaseMatchInputs() { keys.clear(); closeMatchBoard(); }
+addEventListener("blur", releaseMatchInputs);
+document.addEventListener("visibilitychange", () => { if (document.hidden) releaseMatchInputs(); });
+addEventListener("pointercancel", e => {
+  if (e.pointerType === "mouse") for (let b = 0; b < 5; b++) keys.delete("Mouse" + b);
+});`
+  },
+  {
+    before: `if (keyIs("board", c)) boardHeld = true;`,
+    after: `if (keyIs("board", c) && boardToggle) closeMatchBoard();`
+  },
+  {
+    before: `      if (keyIs("board", c)) boardHeld = false;`,
+    after: ``
+  },
+  {
+    before: `if (board !== e.board) boardHeld = board;`,
+    after: `if (board && !e.board && boardToggle) closeMatchBoard();
+  updateBoardHold(held("board") || board);`
+  },
+  {
+    before: `if (inMatchView()) boardToggle = !boardToggle;`,
+    after: `if (inMatchView()) { if (boardToggle || boardHeld) closeMatchBoard(); else boardToggle = true; }`
+  },
+  {
     before: `me.hit = { n: me.hitN, p:`,
     after: `me.hit = { n: me.hitN, k: match.k, ts: Math.round(performance.now()), p:`
   },
@@ -244,7 +298,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122007;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122009;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -316,7 +370,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.100\",\n  \"title\": \"Update 5.100 · Kickoff and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.102\",\n  \"title\": \"Update 5.102 · Kickoffs and ball physics\",\n  \"notes\": [\n    \"All five kickoff starts now point at the ball. Even head-on challenges play fairly from either side, including online.\",\n    \"Soft touches stay soft, fast shots clip the posts more reliably, and the ball settles instead of hopping in place.\",\n    \"Watch the new ball seams to read spin. Cars have clearer wheels and body detail, with simpler distant wheels on slower devices.\",\n    \"Fixed training restarts, pause controls, last-second equalizers and missing trim colors in replays.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -1178,13 +1232,9 @@ function netPre(now, frameDt = 0) {`
   },
   {
     before: `  if (keyIs("cam", e.code) && inMatchView()) toggleBallCam();
-  if (keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }
-  if (keyIs("mute", e.code)) toggleSound();
-  if (keyIs("board", e.code)) boardHeld = true;`,
+  if (keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }`,
     after: `  if (playing && keyIs("cam", e.code)) toggleBallCam();
-  if (playing && keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }
-  if (keyIs("mute", e.code)) toggleSound();
-  if (playing && keyIs("board", e.code)) boardHeld = true;`
+  if (playing && keyIs("help", e.code)) { helpOn = !helpOn; refreshHudVisibility(); }`
   },
   {
     before: `  if (e.code === "KeyR" && freePlay && mode === "offline" && inMatchView() && !ACTIONS.some(a => keyIs(a[0], "KeyR"))) freePlayBall();`,
@@ -1203,13 +1253,15 @@ function netPre(now, frameDt = 0) {`
     before: `  const live = screen !== "settings" && !rebind, e = padEdge;
   const cam = bt(B.cam.p), board = bt(B.board.p), mute = bt(B.mute.p), dp = DPAD.map(bt);
   if (cam && !e.cam && inMatchView() && live) toggleBallCam();
-  if (board !== e.board) boardHeld = board;
+  if (board && !e.board && boardToggle) closeMatchBoard();
+  updateBoardHold(held("board") || board);
   if (mute && !e.mute && live) toggleSound();
   if (inMatchView() && live) dp.forEach((d, k) => { if (d && !e.dp[k] && !ACTIONS.some(a => B[a[0]].p === DPAD[k])) chatPress(k); });`,
     after: `  const live = !rebind && activeMatchControls(), e = padEdge;
   const cam = bt(B.cam.p), board = bt(B.board.p), mute = bt(B.mute.p), dp = DPAD.map(bt);
   if (cam && !e.cam && live) toggleBallCam();
-  if (board !== e.board) boardHeld = live && board;
+  if (live && board && !e.board && boardToggle) closeMatchBoard();
+  updateBoardHold(live && (held("board") || board));
   if (mute && !e.mute && screen !== "settings" && !rebind) toggleSound();
   if (live && !spec) dp.forEach((d, k) => { if (d && !e.dp[k] && !ACTIONS.some(a => B[a[0]].p === DPAD[k])) chatPress(k); });`
   },
