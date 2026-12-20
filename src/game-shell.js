@@ -38,6 +38,18 @@ import ballPhysics from "./ball-physics.txt";
 // whenever replacing public/index.html with a new game build.
 const patches = [
   {
+    "before": "const n = roomApi && onlineOk ? roomApi.peers().length : 0;",
+    "after": "const n = window.npRoster?.count ?? (roomApi && onlineOk ? roomApi.peers().length : 0);"
+  },
+  {
+    "before": "setTxt(\"lchatN\", on ? (lobbyPlayers().length + 1) + \" online\" : \"Offline\");",
+    "after": "setTxt(\"lchatN\", on ? (window.npRoster?.count ?? lobbyPlayers().length + 1) + \" online\" : \"Offline\");"
+  },
+  {
+    "before": "else if (!players.length) ol.append(h(\"div\", \"none\", \"Nobody else is online right now.",
+    "after": "else if (!players.length && (window.npRoster?.count ?? 1) <= 1) ol.append(h(\"div\", \"none\", \"Nobody else is online right now."
+  },
+  {
     before: `const sfx = (() => {`,
     after: `/* NP_MENU_MUSIC */
 const sfx = (() => {`
@@ -358,7 +370,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122011;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122012;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -418,11 +430,11 @@ function autoQuality(rawDt) {
   },
   {
     "before": "function renderParty() {\n  lchatRender();\n  const ps = partyState(), players = lobbyPlayers(), lead = ps.isLeader, full = ps.size >= PARTY_MAX, now = Date.now();\n  const inParty = new Set(ps.members.map(m => m.peer));\n  const on = !!roomApi && onlineOk, code = partyCodeShown();\n",
-    "after": "function renderParty() {\n  lchatRender();\n  const ps = partyState(), players = onlineOk ? lobbyPlayers() : [], lead = ps.isLeader, full = ps.size >= PARTY_MAX, now = Date.now();\n  const inParty = new Set(ps.members.map(m => m.peer));\n  const on = !!roomApi && onlineOk, code = partyCodeShown();\n"
+    "after": "function renderParty() {\n  lchatRender();\n  const ps = partyState(), players = onlineOk ? (window.npRoster?.players(lobbyPlayers()) ?? lobbyPlayers()) : [], lead = ps.isLeader, full = ps.size >= PARTY_MAX, now = Date.now();\n  const inParty = new Set(ps.members.map(m => m.peer));\n  const on = !!roomApi && onlineOk, code = partyCodeShown();\n"
   },
   {
     "before": "      body.append(ta, row);\n    } else {\n      const ps = lobbyPlayers();\n      body.append(h(\"div\", \"\", ps.length + 1 + \" online (including you)\"));\n",
-    "after": "      body.append(ta, row);\n    } else {\n      if (!onlineOk) { body.append(h(\"div\", \"none\", \"Reconnecting to the shared lobby\u2026\")); return; }\n      const ps = lobbyPlayers();\n      body.append(h(\"div\", \"\", ps.length + 1 + \" online (including you)\"));\n"
+    "after": "      body.append(ta, row);\n    } else {\n      if (!onlineOk) { body.append(h(\"div\", \"none\", \"Reconnecting to the shared lobby\u2026\")); return; }\n      const ps = window.npRoster?.players(lobbyPlayers()) ?? lobbyPlayers();\n      body.append(h(\"div\", \"\", (window.npRoster?.count ?? ps.length + 1) + \" online (including you)\"));\n"
   },
   {
     "before": "<script src=\"/privacy-consent.js\"></script>",
@@ -430,7 +442,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.104\",\n  \"title\": \"Update 5.104: Match rewards and startup fixes\",\n  \"notes\": [\n    \"Pending match rewards retry while the server finishes checking your result.\",\n    \"Menu music starts reliably, and the game tries a lighter graphics setup when the first one fails.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.105\",\n  \"title\": \"Update 5.105: Players online\",\n  \"notes\": [\n    \"Opening extra tabs counts you once. The online list shows how many players are in Nitro Pitch and how many are across all four games.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",

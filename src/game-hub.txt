@@ -54,21 +54,47 @@
     if (mode === "menu") return searchQ() ? "Searching for a match" : "In the menus";
     return mode === "offline" ? "Playing offline" : "In a match";
   };
-  let lastAct = "", lastBeat = 0;
+  const tab = crypto.randomUUID();
+  let lastAct = "", lastBeat = 0, pageOpen = true, generation = 0;
   async function beat(force) {
-    if (document.hidden) return;
-    const a = activity(), now = Date.now();
-    if (!force && (a === lastAct ? now - lastBeat < 20000 : now - lastBeat < 4000)) return;
-    lastAct = a; lastBeat = now;
-    try { await post("/hub/presence", { game: "nitro", token: await token(), gid, name: me.name, level: myLevel(), activity: a }); } catch {}
+    if (!pageOpen) return;
+    const a = activity(), now = Date.now(), peer = lobbyPeerId();
+    const signature = [a, peer, myUid(), document.hidden].join("|");
+    if (!force && now - lastBeat < (signature === lastAct ? 20000 : 2000)) return;
+    lastAct = signature; lastBeat = now;
+    const request = ++generation;
+    try {
+      const auth = await token();
+      if (request !== generation) return;
+      await post("/hub/presence", { game: "nitro", token: auth, gid, tab, peer, active: !document.hidden, name: me.name, level: myLevel(), activity: a });
+      if (force && pageOpen && !document.hidden) loadOthers();
+    } catch {}
   }
-  setInterval(beat, 2000); setTimeout(() => beat(true), 1500);
-  const leave = () => { token().then(t => post("/hub/presence", { game: "nitro", token: t, gid, leave: true }, true)).catch(() => {}); };
-  window.addEventListener("pagehide", leave);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); else { lastBeat = 0; beat(true); } });
+  setInterval(beat, 2000);
+  setTimeout(() => beat(true), 1000);
+  window.addEventListener("pagehide", () => {
+    pageOpen = false; generation++;
+    post("/hub/presence", {game:"nitro", gid, tab, leave:true}, true).catch(() => {});
+  });
+  window.addEventListener("pageshow", e => { if (e.persisted) { pageOpen = true; beat(true); } });
+  document.addEventListener("visibilitychange", () => beat(true));
 
-  // ---- Players online: the people in the other games, under the Nitro Pitch players
-  let others = [], hidden = 0;
+  // Only filter the display. Party invites, matchmaking and match traffic still address exact peers.
+  let roster = null, loading = false;
+  const localPeers = new Set();
+  window.npRoster = {
+    get count() { return roster?.counts.nitro; },
+    players(players) {
+      if (roster) return players.filter(p => localPeers.has(p.peer));
+      const seen = new Set([myUid()]);
+      return players.filter(p => {
+        if (!p.ui) return true;
+        if (seen.has(p.ui)) return false;
+        seen.add(p.ui);
+        return true;
+      });
+    }
+  };
   const box = document.createElement("div"); box.className = "hub-ol";
   function statusOf(p) {
     const g = GAMES[p.game] || GAMES.blastzone;
@@ -76,39 +102,50 @@
     if (!p.game || p.game === "blastzone") what = p.status === "playing" ? (p.server && p.server.private ? "In a private room" : [p.server && p.server.name, p.server && p.server.modeName].filter(Boolean).join(" · ") || "In a match") : "In the menus";
     return { g, what };
   }
-  function drawOthers() {
-    box.innerHTML = "";
-    const t = h("b", "", "Other games (" + others.length + ")"); box.append(t);
-    if (!others.length) box.append(h("div", "none", "Nobody is playing our other games right now."));
-    for (const p of others) {
-      const { g, what } = statusOf(p), row = h("div", "hub-row"), nm = h("div", "nm"), name = h("b", "", p.name);
-      if (p.guest) name.append(h("span", "gst", "guest"));
-      const st = h("small", ""); st.style.color = g.color; st.append("● Playing " + g.name + " ", h("i", "", what ? "· " + what : ""));
-      nm.append(name, st); row.append(h("span", "lv", String(p.level || 1)), nm); row.title = p.name + " · " + g.name; box.append(row);
-    }
-    if (hidden > 0) box.append(h("div", "none", "+ " + hidden + " with hidden online status"));
-    place();
+  function addRow(p) {
+    const { g, what } = statusOf(p), row = h("div", "hub-row"), nm = h("div", "nm");
+    const name = h("b", "", cleanName(p.name).slice(0, 20) || "Player");
+    if (p.guest) name.append(h("span", "gst", "guest"));
+    const st = h("small", ""); st.style.color = g.color;
+    st.append("● Playing " + g.name + " ", h("i", "", what ? "· " + what : ""));
+    nm.append(name, st); row.append(h("span", "lv", String(p.level || 1)), nm); box.append(row);
   }
   function place() {
-    const ol = $("onlineList"); if (!ol) return;
+    if (!roster) return;
+    const ol = $("onlineList");
     if (ol.lastChild !== box) ol.append(box);
-    try { $("onlineN").textContent = lobbyPlayers().length + others.length; } catch {}
+    const here = roster.counts.nitro;
+    $("onlineN").textContent = here + " here · " + roster.total + " total";
+    // Keep the native controls for connected peers. Self and offline-mode players use plain rows.
+    const peers = new Set(onlineOk ? lobbyPlayers().map(p => p.peer) : []);
+    const local = roster.players.filter(p => p.game === "nitro");
+    const others = roster.players.filter(p => p.game !== "nitro");
+    box.replaceChildren();
+    for (const p of local) if (!peers.has(p.peer)) addRow(p);
+    box.append(h("b", "", "Other games (" + (roster.total - here) + ")"));
+    for (const p of others) addRow(p);
+    if (roster.hidden) box.append(h("div", "none", "+ " + roster.hidden + " with hidden online status"));
   }
   async function loadOthers() {
+    if (loading || document.hidden || !pageOpen) return;
+    loading = true;
     try {
       const r = await fetch(HUB + "/online", { signal: AbortSignal.timeout(8000), cache: "no-store" });
       if (!r.ok) return;
       const d = await r.json();
-      others = (Array.isArray(d.players) ? d.players : []).filter(p => p && typeof p.name === "string" && p.game !== "nitro" && p.status !== "nitro").slice(0, 150)
-        .map(p => ({ ...p, name: cleanName(p.name).slice(0, 20) || "Player", level: Math.max(1, Math.min(9999, p.level | 0)) }));
-      hidden = d.hidden | 0;
-      drawOthers();
-    } catch {}
+      if (!d.counts || !Array.isArray(d.players)) return;
+      roster = d;
+      localPeers.clear();
+      for (const p of d.players) if (p.game === "nitro" && p.peer) localPeers.add(p.peer);
+      if (mode === "menu") {
+        renderMenuChrome();
+        if (screen === "home") renderParty();
+      }
+    } catch {} finally { loading = false; }
   }
   const _renderParty = renderParty;
   renderParty = function () { const r = _renderParty.apply(this, arguments); place(); return r; };
-  setInterval(() => { if (!document.hidden && screen === "home" && mode === "menu") loadOthers(); }, 15000);
-  setInterval(() => { if (!document.hidden && !$("onlinePop").hidden) loadOthers(); }, 5000);
+  setInterval(() => { if (mode === "menu") loadOthers(); }, 4000);
   setTimeout(loadOthers, 2500);
 
   // ---- chat categories: All games, Blast Zone, REDLINE, Nitro Pitch (this lobby chat), Last1Standing, Clan.
