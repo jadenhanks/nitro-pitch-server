@@ -1,5 +1,5 @@
 // ---- Ads (website only) ----
-// Google AdSense, always loaded by /cookie-consent.js (window.NP_ADS = { client, slot }): a banner bar under the menus, a small
+// Google AdSense, always loaded by /cookie-consent.js (window.NP_ADS = { client, slot }): a bottom-center banner over the menus, a small
 // banner in a corner during a match (desktop), full-screen ads between games and when opening the Item Shop (Google
 // limits them to about one per 45 s), and in the Item Shop the "watch an ad"
 // ladder (10,000 → 300,000 Nitro Coins, restarts every other day; the server pays it: ad-reward-start / ad-reward).
@@ -34,18 +34,16 @@
   // a small card: 468×60 on big screens, 320×50 on Chromebooks (about 1366×650 in the browser) and phones
   const stripSize = () => innerWidth >= 520 && innerHeight >= 760 ? [468, 60] : [320, 50];
 
-  // ---------- bottom bar under every menu screen (the menu ends above it) ----------
+  // ---------- bottom-center overlay on menu screens ----------
   let bar = null, barKey = "";
   function syncBar(show) {
-    const menu = $("menu");
-    if (!show || !cfg().slot) { if (bar) { bar.remove(); bar = null; barKey = ""; document.documentElement.style.removeProperty("--banner-space"); if (menu) menu.style.bottom = ""; } return; }
+    if (!show || !cfg().slot) { if (bar) { bar.remove(); bar = null; barKey = ""; document.documentElement.style.removeProperty("--banner-space"); } return; }
     const [w, hh] = stripSize(), key = w + "x" + hh;
     if (bar && barKey === key) return;
     if (bar) bar.remove();
     bar = document.createElement("div"); bar.id = "npAdBar";
     bar.append(h("small", "", "Ad"), unit(w, hh)); document.body.append(bar); barKey = key; push();
     document.documentElement.style.setProperty("--banner-space", (hh + 16) + "px");
-    if (menu) menu.style.bottom = (hh + 16) + "px";   // the menu ends just above the card
   }
   // ---------- small banner in the bottom-left corner during a match (desktop; phones have controls there) ----------
   let gameAd = null;
