@@ -228,10 +228,24 @@ test('shop: new accounts get 500 coins, matches pay coins, items are bought once
  const car=sh.cats.car[0];assert(catalog.body[car.i].painted);assert(car.price>=500);
  assert.equal((await f.call('shop-buy',{id:'b3',kind:bm.kind,i:bm.i})).status,409);
 });
+test('Blackout stays in the decal shop and its purchase and loadout survive reloading',async()=>{
+ const f=await fixture({dlv:1});await f.call('load');
+ const index=catalog.decal.findIndex(it=>it.name==='Blackout');
+ const item=(await f.call('shop')).cats.decal.find(it=>it.i===index);
+ assert.equal(item.price,3000);assert.equal(catalog.decal[index].rar,6);
+ assert.equal((await f.call('shop-buy',{id:'too-poor',kind:'decal',i:index})).status,409);
+ f.data.get('p:a').coins=4200;
+ const purchase=await f.call('shop-buy',{id:'buy-blackout',kind:'decal',i:index});
+ assert.equal(purchase.profile.coins,1200);assert(purchase.profile.own.decal.includes(index));
+ await f.call('save',{profile:{decal:index}});
+ assert.equal((await f.call('load')).profile.decal,index);
+ assert.equal((await f.call('shop-buy',{id:'buy-again',kind:'decal',i:index})).status,409);
+});
 test('shop catalog: over 1,000 items, every Black Market item is animated, each rotation is 2 featured and 7 categories',()=>{
  assert(shopCatalog.total()>=1000);
  for(const [k,l] of Object.entries(shopCatalog.items))for(const it of l)if(it.rar===6)assert(k==='decal'?it.sd.anim:it.anim,it.name);
  for(let s=0;s<200;s++){const r=shopCatalog.rotation(s,null);assert.equal(r.feat.length,2);assert.equal(shopCatalog.items[r.feat[0].kind][r.feat[0].gi].rar,6);
+  assert.equal(shopCatalog.items.decal[r.cats.decal[0].gi].name,'Blackout');
   const all=[...r.feat,...Object.values(r.cats).flat()];assert.equal(new Set(all.map(x=>x.kind+x.gi)).size,all.length);
   for(const [c,n] of shopCatalog.CATS)if(c!=='car')assert.equal(r.cats[c].length,n,c);}
 });

@@ -50,6 +50,8 @@ export function makeShopCatalog() {
   ANIM_PATTERNS.forEach((pat, pi) => PALETTES.filter((_, i) => i % 2 === pi % 2).slice(0, 8).forEach(([pn, c1, c2, c3]) => {
     out.decal.push({ name: pn + " " + pat, rar: 6, shop: 1, sd: { pat: pi, c: [c1, c2, c3], anim: 1 } });
   }));
+  const blackout = out.decal.length;
+  out.decal.push({ name: "Blackout", rar: 6, shop: 1, sd: { blackout: true, anim: 1, c: ["#829397", "#333c45", "#aebcc1"] } });
   // boosts: 14 styles x 16 colours (Rare .. Import)
   FX.forEach(([fx, fn], fi) => COLORS.forEach(([cn, c], ci) => {
     const rar = fx ? 3 + ((fi + ci) % 2) : 2;
@@ -93,11 +95,12 @@ export function makeShopCatalog() {
     const used = new Set(), feat = [], cats = {};
     const add = (arr, kind, i, f) => { if (i == null || used.has(kind + i)) return false; used.add(kind + i); arr.push({ kind, gi: i, price: out[kind][i].price, feat: f ? 1 : 0 }); return true; };
     const bmKind = r() < 0.75 ? "decal" : "banner";
-    add(feat, bmKind, pick(out[bmKind], it => it.rar === 6), 1);
+    add(feat, bmKind, pick(out[bmKind], it => it.rar === 6 && !it.sd?.blackout), 1);
     const exKind = ["decal", "boost", "banner", "wheel", "boom"][Math.floor(r() * 5)];
     add(feat, exKind, pick(out[exKind], it => it.rar === 5 || it.rar === 4), 1);
     for (const [cat, n] of CATS) {
       const arr = cats[cat] = [];
+      if (cat === "decal") add(arr, cat, blackout, 0);
       if (cat === "car") {
         if (!ctx || !ctx.carBase) continue;
         for (let t = 0; t < 60 && arr.length < n; t++) {

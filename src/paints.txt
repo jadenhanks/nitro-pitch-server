@@ -136,6 +136,7 @@ const NPPaints = (() => {
       for (const [hip, s] of legs) hip.rotation.x = sw * s;
       armL.rotation.x = -sw * 0.6;
     };
+    car.decalSurface = log;
     g.name = "car:Tung Tung Sahur";
     return car;
   }
@@ -293,6 +294,7 @@ const NPPaints = (() => {
       for (const tg of sashTails) tg.rotation.x = Math.sin(t * 6) * 0.12;
       const look = Math.sin(t * 0.7) * 0.03 * U; for (const p of eyes) p.position.x = Math.sign(p.position.x) * 0.36 * U + look;
     };
+    car.decalSurface = shell;
     g.name = "car:Shell Shock";
     return car;
   }
@@ -338,6 +340,7 @@ const NPPaints = (() => {
     };
     const d0 = car.dispose; car.dispose = function () { cat.dispose(); return d0.apply(this, arguments); };
     car.margay = cat;
+    car.decalSurface = body;
     g.name = "car:Margay";
     return car;
   }
