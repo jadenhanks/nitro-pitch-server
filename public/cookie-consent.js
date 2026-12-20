@@ -13,6 +13,7 @@
     window.adsbygoogle = window.adsbygoogle || [];
     window.adBreak = window.adConfig = function (o) { window.adsbygoogle.push(o); };
     window.adConfig({preloadAdBreaks: 'on', sound: 'on'});
+    if (document.querySelector('script[src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + client + '"]')) return;
     const script = document.createElement('script');
     script.async = true;
     script.crossOrigin = 'anonymous';
