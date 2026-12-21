@@ -6,11 +6,12 @@
 (() => {
   const G = window.NPShopGen;
   if (!G) return;
-  const LISTS = { decal: DECALS, boost: TRAILS, title: TITLES, banner: BANNERS, wheel: WHEELS, boom: BOOMS };
+  const LISTS = { decal: DECALS, boost: TRAILS, title: TITLES, banner: BANNERS, wheel: WHEELS, boom: BOOMS, topper: TOPPERS };
   const BASE = {};
   for (const [k, list] of Object.entries(LISTS)) { BASE[k] = list.length; for (const it of G.items[k]) list.push({ ...it }); }
+  for (const topper of G.items.topper) CarAttach.addShopTopper(topper);
   window.NPShopBase = BASE;
-  const KIND_NAME = { decal: "Decal", boost: "Boost", title: "Title", banner: "Player banner", wheel: "Wheels", boom: "Goal explosion", body: "Painted car" };
+  const KIND_NAME = { decal: "Decal", boost: "Boost", title: "Title", banner: "Player banner", wheel: "Wheels", boom: "Goal explosion", body: "Painted car", topper: "Topper" };
   const fmt = n => Number(n || 0).toLocaleString();
   const coinSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffc83d"/><circle cx="12" cy="12" r="7" fill="#ffb21e" stroke="#fff3b0" stroke-width="1.4"/><path d="M13.2 6.5 8.8 13h3l-1 4.5 4.4-6.5h-3z" fill="#5a3200"/></svg>';
 
@@ -331,7 +332,7 @@ coat.onBeforeCompile=shader=>{
 @media (max-width:1100px){#shop .picks{grid-template-columns:repeat(4,minmax(0,1fr))}#shop .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:720px){#shop .picks{grid-template-columns:repeat(2,minmax(0,1fr))}#shop .grid,#shop .grid.six{grid-template-columns:repeat(2,minmax(0,1fr))}#shop .feat{grid-template-columns:1fr}}`;
   document.head.append(shopCss);
-  const CAT_TABS = [["featured", "Featured"], ["car", "Cars"], ["decal", "Decals"], ["wheel", "Wheels"], ["boost", "Boosts"], ["boom", "Goal explosions"], ["title", "Titles"], ["banner", "Banners"]];
+  const CAT_TABS = [["featured", "Featured"], ["car", "Cars"], ["decal", "Decals"], ["wheel", "Wheels"], ["boost", "Boosts"], ["boom", "Goal explosions"], ["title", "Titles"], ["banner", "Banners"], ["topper", "Toppers"]];
   const anchor = $("career");
   const scr = document.createElement("section"); scr.className = "scr"; scr.id = "shop"; scr.hidden = true; scr.setAttribute("aria-label", "Item Shop");
   scr.innerHTML = '<div class="shead"><button class="back" type="button" id="shopBack"><span><i class="ic" data-ic="left"></i>Back<kbd>Esc</kbd></span></button><div class="stitle"><small>Main menu</small><h1>Item Shop</h1></div>'

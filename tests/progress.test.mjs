@@ -214,9 +214,22 @@ test('crossover gift pays once per account: XP, pass XP and three rare drops',as
  const again=await f.call('crossover',{id:'xo-2',from:'l1s'});assert.equal(again.claimed,false);assert.equal(again.profile.xp,r.profile.xp);
  const other=await f.call('crossover',{id:'xo-3',from:'redline'},'b');assert.equal(other.claimed,true);
 });
+test('only the admin can grant coins, with a durable receipt per grant',async()=>{
+ const f=await fixture({dlv:1});await f.call('load');
+ const send=(id,amount,uid='a',actor='admin')=>f.call('admin-coins',{id,amount,uid},actor);
+ assert.equal((await send('deny',100,'a','b')).status,403);
+ for(const value of [0,-1,1.5,1000001])assert.equal((await send('bad',value)).status,400);
+ assert.equal((await send('absent',100,'absent')).status,404);
+ const [a,b]=await Promise.all([send('gift1',2500),send('gift1',2500)]);
+ assert.equal(a.balance,3000);assert.equal(b.balance,3000);
+ assert.equal((await send('gift1',3000)).status,409);
+ assert.equal((await send('gift1',2500,'b')).status,409);
+ assert.equal((await f.call('load')).profile.coins,3000);
+ assert.equal((await send('self',10,'admin')).profile.coins,510);
+});
 test('shop: new accounts get 500 coins, matches pay coins, items are bought once from the current rotation only',async()=>{
  const f=await fixture({dlv:1});const l=await f.call('load');assert.equal(l.profile.coins,500);
- const sh=await f.call('shop');assert.equal(sh.feat.length,2);assert.deepEqual(Object.keys(sh.cats),['car','decal','wheel','boost','boom','title','banner']);assert.equal(sh.items.length,32);assert(sh.ends>sh.now);
+ const sh=await f.call('shop');assert.equal(sh.feat.length,2);assert.deepEqual(Object.keys(sh.cats),['car','decal','wheel','boost','boom','title','banner','topper']);assert.equal(sh.items.length,33);assert(sh.ends>sh.now);
  const cheap=sh.items.slice().sort((a,b)=>a.price-b.price)[0];
  const it=catalog[cheap.kind][cheap.i];assert(it.shop);
  const bad=await f.call('save',{profile:{[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]]:cheap.i}});assert.notEqual(bad.profile[{decal:'decal',boost:'trail',title:'title',banner:'banner'}[cheap.kind]],cheap.i);
@@ -241,7 +254,17 @@ test('Blackout stays in the decal shop and its purchase and loadout survive relo
  assert.equal((await f.call('load')).profile.decal,index);
  assert.equal((await f.call('shop-buy',{id:'buy-again',kind:'decal',i:index})).status,409);
 });
-test('shop catalog: over 1,000 items, every Black Market item is animated, each rotation is 2 featured and 7 categories',()=>{
+test('Baja Blast can be purchased with an admin grant and stays equipped after reload',async()=>{
+ const f=await fixture({dlv:1});await f.call('load');
+ const item=(await f.call('shop')).cats.topper[0];
+ assert.equal(catalog.topper[item.i].name,'Baja Blast');assert.equal(item.price,1800);
+ assert.equal((await f.call('shop-buy',{id:'too-poor',kind:'topper',i:item.i})).status,409);
+ await f.call('admin-coins',{id:'fund',uid:'a',amount:2000},'admin');
+ const bought=await f.call('shop-buy',{id:'buy-topper',kind:'topper',i:item.i});
+ assert.equal(bought.profile.coins,700);assert(bought.profile.own.topper.includes(item.i));
+ await f.call('save',{profile:{topper:item.i}});assert.equal((await f.call('load')).profile.topper,item.i);
+});
+test('shop catalog: over 1,000 items, every Black Market item is animated, each rotation is 2 featured and 8 categories',()=>{
  assert(shopCatalog.total()>=1000);
  for(const [k,l] of Object.entries(shopCatalog.items))for(const it of l)if(it.rar===6)assert(k==='decal'?it.sd.anim:it.anim,it.name);
  for(let s=0;s<200;s++){const r=shopCatalog.rotation(s,null);assert.equal(r.feat.length,2);assert.equal(shopCatalog.items[r.feat[0].kind][r.feat[0].gi].rar,6);

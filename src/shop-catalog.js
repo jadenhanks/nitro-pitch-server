@@ -41,7 +41,7 @@ export function makeShopCatalog() {
     ["Tread", (a, b, c) => `repeating-linear-gradient(60deg,${a} 0 6px,#0b0f1e 6px 12px)`]
   ];
   const ANIM_BANNERS = ["Pulse", "Shimmer", "Rainbow Run"];
-  const out = { decal: [], boost: [], title: [], banner: [], wheel: [], boom: [] };
+  const out = { decal: [], boost: [], title: [], banner: [], wheel: [], boom: [], topper: [] };
   // decals: 12 patterns x 14 palettes (Rare .. Exotic) and 12 animated patterns x 8 palettes (Black Market)
   DECAL_PATTERNS.forEach((pat, pi) => PALETTES.slice(0, 14).forEach(([pn, c1, c2, c3], ci) => {
     const rar = 2 + ((pi * 7 + ci * 3) % 4);
@@ -80,6 +80,7 @@ export function makeShopCatalog() {
   BOOM_FX.forEach((bn, bi) => COLORS.filter((_, i) => i % 3 !== 2).slice(0, 10).forEach(([cn, c], ci) => {
     out.boom.push({ name: cn + " " + bn, rar: 3 + ((bi + ci) % 3), shop: 1, sb: { base: bi + 1, tint: c } });
   }));
+  out.topper.push({name:"Baja Blast", rar:5, shop:1, baja:true, ty:1.18});
   for (const k of Object.keys(out)) for (const it of out[k]) { it.price = PRICE[it.rar]; it.lv = 1; }
   const SLOT = 20 * 60 * 1000;
   const total = () => Object.values(out).reduce((s, l) => s + l.length, 0);
@@ -89,7 +90,7 @@ export function makeShopCatalog() {
   // decals 6, wheels 4, boosts 4, goal explosions 4, titles 4, banners 4. Generated items are { kind, gi, price } with gi
   // a position in this generator's list (add the list's base); painted cars come from ctx:
   // { carBase, paints, carOk(i) -> bool, tier(paint) -> 0..4 } and are { kind: "body", ci: index, price }.
-  const CATS = [["car", 4], ["decal", 6], ["wheel", 4], ["boost", 4], ["boom", 4], ["title", 4], ["banner", 4]];
+  const CATS = [["car", 4], ["decal", 6], ["wheel", 4], ["boost", 4], ["boom", 4], ["title", 4], ["banner", 4], ["topper", 1]];
   function rotation(slot, ctx) {
     const r = rng(slot * 7919 + 17), pick = (list, ok) => { const c = list.map((it, i) => i).filter(i => ok(list[i])); return c[Math.floor(r() * c.length)]; };
     const used = new Set(), feat = [], cats = {};

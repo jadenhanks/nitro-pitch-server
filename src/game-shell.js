@@ -32,11 +32,20 @@ import margay from "./margay.txt";
 import gameAds from "./game-ads.txt";
 import carDetails from "./car-details.txt";
 import ballSurface from "./ball-surface.txt";
+import bajaBlast from "./baja-blast.txt";
 import ballPhysics from "./ball-physics.txt";
 // The original game is a single prebuilt HTML asset. Keep the small, reviewed
 // compatibility changes here while the asset stays unchanged. Test these anchors
 // whenever replacing public/index.html with a new game build.
 const patches = [
+  {
+    before: "  function makeTopper(i) {",
+    after: bajaBlast + "\n  function makeTopper(i) {\n    if (TOPPERS[i]?.baja) return makeBajaBlast(TOPPERS[i]);"
+  },
+  {
+    before: ", attach, thumb, _stats:",
+    after: ", addShopTopper(def) { TOPPERS.push(def); this.TOPPERS.push({name:def.name}); }, attach, thumb, _stats:"
+  },
   {
     before: `s.own[k].filter(x => fin(x) && x >= 0 && x < 500).map(x => x | 0)`,
     after: `s.own[k].filter(x => Number.isSafeInteger(x) && x >= 0)`
@@ -379,7 +388,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122018;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122101;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -451,7 +460,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.111\",\n  \"title\": \"Update 5.111: Account save protection\",\n  \"notes\": [\n    \"Account loading waits for a complete save if the progress service is interrupted.\",\n    \"A purchase, trade, or match reward keeps a recovery copy while its backup is syncing.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.112\",\n  \"title\": \"Update 5.112: Baja Blast\",\n  \"notes\": [\n    \"Baja Blast is in the Item Shop under Toppers. Its twin turquoise soda cans, lime bubbles, and chrome pipes fit on your car roof.\",\n    \"The developer can now give Nitro Coins directly to a player account.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",

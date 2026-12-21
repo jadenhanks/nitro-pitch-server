@@ -317,7 +317,10 @@ export class Progress extends DurableObject{
   // Idempotency keys survive refreshes and retrying a lost response.
   if(!midOK.test(b.id||''))throw new ApiError('Missing action ID');
   const receiptKey='paid:'+uid+':'+b.id,prior=await this.ctx.storage.get(receiptKey);
-  if(prior){if(prior.action!==b.action)throw new ApiError('Action ID already used',409);return response(prior.result);}
+  if(prior){
+   if(prior.action!==b.action || (b.action==='admin-coins' && (prior.result.recipient!==b.uid || prior.result.amount!==b.amount)))throw new ApiError('Action ID already used',409);
+   return response(prior.result);
+  }
   let result={},extraWrites={};
   if(b.action==='session-start'){
    if(!midOK.test(b.mid||''))throw new ApiError('Invalid match');
@@ -377,6 +380,25 @@ export class Progress extends DurableObject{
    else{const nm=String(b.name).replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14);if(nm.length<3)throw new ApiError('Names are 3 to 14 letters or numbers');if(badName(nm))throw new ApiError("That name isn't allowed");q.nameLock=nm;q.name=nm;}
    if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,to,q);await tx.put(receiptKey,{action:b.action,result:{name:q.name},at:now});});await this.checkpoint(to,q);return response({name:q.name,locked:!!q.nameLock});}
    result={name:q.name,locked:!!q.nameLock};
+  }else if(b.action==='admin-coins'){
+   if(uid!==ADMIN_UID)throw new ApiError('Only the admin can give Nitro Coins',403);
+   const to=b.uid,amount=b.amount;
+   if(typeof to!=='string'||!ID.test(to)||!Number.isSafeInteger(amount)||amount<1||amount>1000000)throw new ApiError('Choose a player and a whole amount from 1 to 1,000,000');
+   const target=to===uid?p:await this.ctx.storage.get('p:'+to);
+   if(!target)throw new ApiError('That player needs to load their account before receiving coins',404);
+   if(!usableAccount(target)||!Number.isSafeInteger(target.coins)||target.coins<0)throw new ApiError('The player’s save must be available before granting coins',409);
+   if(target.coins+amount>2147483647)throw new ApiError('This grant would exceed the coin balance limit',409);
+   target.coins+=amount;
+   result={recipient:to,amount,balance:target.coins};
+   if(target!==p){
+    target.rev++;
+    await this.ctx.storage.transaction(async tx=>{
+     await this.writeAccount(tx,to,target);
+     await tx.put(receiptKey,{action:b.action,result,at:now});
+    });
+    await this.checkpoint(to,target);
+    return response(result);
+   }
   }else if(b.action==='admin-mmr'){
    // the admin gives (or takes away) MMR in one ranked playlist; it lands in that player's account straight away
    if(uid!==ADMIN_UID)throw new ApiError('Only the admin can change MMR',403);

@@ -20,8 +20,30 @@
       } catch (e) { adMsg((e && e.message) || "Couldn't change the MMR"); }
     };
     row.append(h("b", "", "MMR:"), pl, adBtn("+50", () => give(50, 1), true), adBtn("+100", () => give(100, 1), true), adBtn("−50", () => give(50, -1)), amt, adBtn("Give", () => give(amt.value, 1), true), adBtn("Remove", () => give(amt.value, -1)), note);
-    const wrap = h("div", ""); wrap.append(box, row);
-    Object.defineProperty(wrap, "hidden", { get: () => box.hidden, set: v => { box.hidden = v; row.hidden = v; } });
+    const coins = h("div", "xp-give coin-give");
+    const amount = document.createElement("input");
+    amount.type = "number"; amount.className = "t"; amount.min = "1"; amount.step = "1"; amount.max = "1000000";
+    amount.placeholder = "Amount"; amount.setAttribute("aria-label", "Nitro Coins to give");
+    const grant = adBtn("Give coins", async () => {
+      const n = amount.valueAsNumber;
+      if (!Number.isInteger(n) || n < 1 || n > 1000000) return adMsg("Enter a whole amount from 1 to 1,000,000 Nitro Coins.");
+      if (!confirm("Give " + n.toLocaleString() + " Nitro Coins to " + name + "?")) return;
+      const key = "np-coin-grant:" + uid + ":" + n;
+      grant.disabled = true;
+      try {
+        const id = sessionStorage.getItem(key) || crypto.randomUUID();
+        sessionStorage.setItem(key, id);
+        const r = await api.call("admin-coins", { id, uid, amount: n });
+        sessionStorage.removeItem(key);
+        amount.value = "";
+        adMsg(name + " received " + n.toLocaleString() + " Nitro Coins. Balance after grant: " + r.balance.toLocaleString() + ".");
+        try { window.npPoke?.(uid); } catch {}
+      } catch (e) { adMsg(e?.message || "Couldn’t confirm the grant. Retry the same amount."); }
+      finally { grant.disabled = false; }
+    }, true);
+    coins.append(h("b", "", "Nitro Coins"), amount, grant);
+    const wrap = h("div", ""); wrap.append(box, row, coins);
+    Object.defineProperty(wrap, "hidden", { get: () => box.hidden, set: v => { box.hidden = v; row.hidden = v; coins.hidden = v; } });
     return wrap;
   };
   // the player's side: show the admin's MMR change once
