@@ -379,7 +379,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026111001;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n",
-    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122017;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
+    "after": "const $ = id => document.getElementById(id);\n// release number: goes up with every update (the website also serves it in version.txt)\nconst BUILD = 2026122018;\n// patch notes: a pop-up on the main menu, shown once per player per version (v), after each update (see showPatchNotes)\nconst PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n"
   },
   {
     "before": "// RLUtilities-style bounce: restitution 0.6 on the normal part, friction that trades sliding for spin\nfunction ballContact(b, n, r) {\n  if (n.y > 0.7 && b === ball && b.p.y < r + 1) ball.floorT = nowS();     // touched the floor (the 0:00 rule)\n  const vn = b.v.dot(n);\n  if (vn >= 0) return;\n",
@@ -451,7 +451,7 @@ function autoQuality(rawDt) {
   },
   {
     "before": "const PATCH_NOTES = { v: \"5.4\", title: \"Update 5.4: ADMIN items are the admin's\", notes: [\n  \"ADMIN items (car, decal, wheels, topper, antenna, title, banner) only show for the admin and players he gifted them to. Copies anyone gave themselves are gone\",\n] };\n",
-    "after": "const PATCH_NOTES = {\n  \"v\": \"5.110\",\n  \"title\": \"Update 5.110: Blackout\",\n  \"notes\": [\n    \"Blackout is in the Item Shop under Decals for 3,000 Nitro Coins.\",\n    \"Equip this universal Black Market decal for animated charcoal smoke and SMOKESCREEN lettering on both sides.\"\n  ]\n};\n"
+    "after": "const PATCH_NOTES = {\n  \"v\": \"5.111\",\n  \"title\": \"Update 5.111: Account save protection\",\n  \"notes\": [\n    \"Account loading waits for a complete save if the progress service is interrupted.\",\n    \"A purchase, trade, or match reward keeps a recovery copy while its backup is syncing.\"\n  ]\n};\n"
   },
   {
     "before": "<title>Nitro Pitch</title>",
@@ -526,8 +526,8 @@ function autoQuality(rawDt) {
     "after": "    user: () => toUser(auth && auth.currentUser),\n    async token(force=false) { await ready; if (!auth.currentUser) throw new Error(\"Sign in to continue\"); return auth.currentUser.getIdToken(force); },"
   },
   {
-    "before": "      const ref = fs.collection(\"players\").doc(fu.uid);\n      return {",
-    "after": "      if (window.NPProgressAPI) return window.NPProgressAPI.store();\n      const ref = fs.collection(\"players\").doc(fu.uid);\n      return {"
+    "before": "      const ref = fs.collection(\"players\").doc(fu.uid);\n      return {\n        load: async () => { try { const snap = await ref.get(); return snap.exists ? snap.data() : null; } catch (e) { fail(e); } },\n        save: async d => {\n          try { await ref.set({ ...d, username: toUser(fu).username, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); }\n          catch (e) { const err = new Error(friendly(e)); if (/permission-denied|unauthenticated/.test(e && e.code)) err.fatal = true; throw err; }\n        }\n      };",
+    "after": "      if (!window.NPProgressAPI) throw new Error(\"Account saving is unavailable. Refresh to reconnect to your saved profile.\");\n      return window.NPProgressAPI.store();"
   },
   {
     "before": "</head>",

@@ -275,6 +275,39 @@ test('backup outage on restart never imports an old baseline over an earned prof
  assert.equal(recovered.profile.xp,reward.profile.xp);
  assert.deepEqual(recovered.profile.drops,reward.profile.drops);
 });
+test('a purchased and equipped decal survives a missing primary during a mirror outage',async()=>{
+ const f=await fixture({dlv:1});await f.call('load');
+ f.data.get('p:a').coins=4300;
+ const index=catalog.decal.findIndex(it=>it.name==='Blackout');
+ f.env.PROGRESS.get=()=>({fetch:async()=>new Response(null,{status:503})});
+ await f.call('shop-buy',{id:'buy-before-update',kind:'decal',i:index});
+ const saved=(await f.call('save',{profile:{decal:index}})).profile;
+ assert.equal(saved.coins,1300);assert.equal(saved.decal,index);
+ f.data.delete('p:a');
+ const loaded=(await f.call('load')).profile;
+ for(const key of ['coins','own','decal','xp','rk','drops'])assert.deepEqual(loaded[key],saved[key],key);
+});
+test('an established account cannot restart from an empty or stale checkpoint',async()=>{
+ const f=await fixture({dlv:1});const initial=(await f.call('load')).profile;
+ await f.call('crossover',{id:'saved-before-update',from:'blastzone'});
+ f.data.delete('p:a');
+ assert.equal((await f.call('load')).status,503);
+ f.env.PROGRESS.get=()=>({fetch:async()=>Response.json({p:initial})});
+ assert.equal((await f.call('load')).status,503);
+ assert(!f.data.has('p:a'));
+});
+test('a partial saved record stays untouched until a complete matching backup is available',async()=>{
+ const f=await fixture({xp:90000,dlv:1}),mirror=await fixture();
+ f.env.PROGRESS={idFromName:x=>x,get:()=>({fetch:r=>mirror.ledger.fetch(r)})};
+ const saved=(await f.call('load')).profile;
+ const broken={rev:saved.rev,xp:0};
+ f.data.set('p:a',broken);
+ const record=mirror.data.get('bk:a');mirror.data.set('bk:a',broken);
+ assert.equal((await f.call('load')).status,503);assert.deepEqual(f.data.get('p:a'),broken);
+ mirror.data.set('bk:a',record);
+ const recovered=(await f.call('load')).profile;
+ assert.equal(recovered.xp,saved.xp);assert.deepEqual(recovered.own,saved.own);
+});
 test('rewarded-ad ladder pays 10k to 300k once each every other day and only after a real ad',async()=>{
  const f=await fixture({dlv:1});const start=(await f.call('load')).profile.coins;
  const s1=await f.call('ad-reward-start',{id:'ad-s1'});assert.equal(s1.status,200);assert.equal(s1.next,10000);assert.equal(s1.ticket,"ad-s1");

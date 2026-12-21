@@ -11,6 +11,11 @@ const ID=/^[A-Za-z0-9_-]{1,128}$/, midOK=/^[A-Za-z0-9_-]{1,80}$/;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const n=(v,max=1e9)=>Number.isFinite(v)?clamp(Math.trunc(v),0,max):0;
 const cosmetics={body:'body',decal:'decal',wheel:'wheel',trail:'boost',boom:'boom',finish:'paint',topper:'topper',antenna:'antenna',title:'title',banner:'banner'};
+function usableAccount(p){
+ return Number.isSafeInteger(p?.rev)&&p.rev>0&&Number.isFinite(p.xp)&&Array.isArray(p.own?.body)&&
+  Array.isArray(p.own?.decal)&&Array.isArray(p.drops)&&Array.isArray(p.rk)&&p.rk.length===3&&
+  p.rk.every(rank=>Array.isArray(rank)&&rank.length===5&&rank.every(Number.isFinite));
+}
 export function cleanProfile(raw={}){
  const p={xp:0,pxp:0,pxc:0,qn:0,games:0,wins:0,goals:0,saves:0,mvps:0,dlv:0,cm:500,rt:-1,rk:[0,1,2].map(()=>[500,0,0,0,-1]),own:{},drops:[],qs:null,ab:null,cv:2,paint:-1,name:'',fr:[]};
  for(const key of ['xp','pxp','pxc','qn','games','wins','goals','saves','mvps','dlv'])p[key]=n(raw[key]);
@@ -29,7 +34,7 @@ export function cleanProfile(raw={}){
  return p;
 }
 function cloud(p){return {...p,rk:p.rk.map(([m,p,w,l,pk])=>({m,p,w,l,pk})),level:levelInfo(p.xp).lv};}
-function publicRow(p,uid){const best=p.rk.filter(r=>r[1]>=5).sort((a,b)=>b[0]-a[0])[0];return {uid,name:p.name||p.username||'Player',mmr:best?.[0]??0,rank:best?Ranked.info(best[0]).idx:-1,wins:p.wins,goals:p.goals,level:levelInfo(p.xp).lv,ti:p.title,bn:p.banner,clanId:p.clanId||''};}
+function publicRow(p,uid){const best=p.rk.filter(r=>r[1]>=5).sort((a,b)=>b[0]-a[0])[0];return {uid,saveRev:p.rev,saveGeneration:p.migratedAt,name:p.name||p.username||'Player',mmr:best?.[0]??0,rank:best?Ranked.info(best[0]).idx:-1,wins:p.wins,goals:p.goals,level:levelInfo(p.xp).lv,ti:p.title,bn:p.banner,clanId:p.clanId||''};}
 function permission(p,k,i,uid){const it=catalog[k]?.[i];if(!it)return false;if(it.admin)return uid===ADMIN_UID||(p.adminItems||[]).includes(k+':'+i);if(p.own[k]?.includes(i))return true;if(it.ev||it.shop)return false;if(it.lead)return !!p.clanId&&p.clanRole==='owner';if(it.clan)return !!p.clanId; // Clan level visuals are additionally vetted by the Firebase clan client.
  if(it.tier>=0)return p.rt>=it.tier;if(it.qn)return p.qn>=it.qn;if(it.pass)return economy(p).passTier()>=it.pass;if(it.drop)return false;return levelInfo(p.xp).lv>=(it.lv||1);}
 // trading: drop items, painted cars, and anything else you own only because it was given to you (an admin gift).
@@ -109,12 +114,27 @@ export class Progress extends DurableObject{
   const {uid}=user,key='p:'+uid;
   const until=this.banCache.get(uid)||0;if(until<Date.now()){if(await firebaseDoc('bans/'+uid,token)){const rec=await this.ctx.storage.get('ban:'+uid);throw new ApiError('This account is banned'+(rec?.reason?': '+rec.reason:''),403);};this.banCache.set(uid,Date.now()+60000);}
   let p=await this.ctx.storage.get(key);
+  const damaged=p!=null&&!usableAccount(p);
+  const lastRev=p?.rev||0;
+  if(damaged)p=null;
   if(p&&migratePainted(p,catalog))await this.ctx.storage.put(key,p);
   // an admin-locked name always applies; an offensive saved name becomes a neutral Player1234
   if(p&&(p.nameLock&&p.name!==p.nameLock||!p.nameLock&&p.name&&badName(p.name))){p.name=p.nameLock||safeName(p.name);await this.ctx.storage.put(key,p);}
-  // a missing account comes back from the separate backup copy (see backup below) before anything else
-  if(!p){const bk=await this.backup('get',uid);if(bk&&typeof bk==='object'&&Number.isFinite(bk.xp)){p=bk;p.rev=(p.rev||0)+1;p.healedAt=Date.now();await this.ctx.storage.transaction(async tx=>{await tx.put(key,p);await tx.put('lb:'+uid,publicRow(p,uid));});}}
-  if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.put(key,p);await this.ctx.storage.put('lb:'+uid,publicRow(p,uid));}
+  if(!p){
+   // A write that has not reached the remote mirror still has a transactional local checkpoint.
+   const pending=await this.ctx.storage.get('pending-copy:'+uid);
+   const row=await this.ctx.storage.get('lb:'+uid);
+   const bk=pending || await this.backup('get',uid);
+   if((!bk && (row||damaged)) || (bk && (!usableAccount(bk) || bk.rev<Math.max(row?.saveRev||0,lastRev) ||
+      (row?.saveGeneration && bk.migratedAt!==row.saveGeneration)))){
+    throw new ApiError('Your existing save is awaiting recovery. Please try again later.',503);
+   }
+   if(bk){
+    p={...bk,rev:(bk.rev||0)+1,healedAt:Date.now()};
+    await this.ctx.storage.transaction(tx=>this.writeAccount(tx,uid,p));
+   }
+  }
+  if(!p){const raw=await firebaseDoc('players/'+uid,token);p=cleanProfile(raw||{});p.username=user.username;p.rev=1;p.migratedAt=Date.now();p.imported=!!raw;p.adminItems=(await firebaseDoc('adminItems/'+uid,token))?.items||[];const E=economy(p);E.ensureQuests();E.payPassXp();E.grantLevelDrops();await this.ctx.storage.transaction(tx=>this.writeAccount(tx,uid,p));}
   if(!p.clanChecked||Date.now()-p.clanChecked>60000){const membership=await firebaseDoc('clanMembers/'+uid,token);p.clanId=membership?.clanId||'';p.clanRole=membership?.role||'';p.clanChecked=Date.now();await this.ctx.storage.put(key,p);}
   if(!Number.isInteger(p.coins)){p.coins=500;await this.ctx.storage.put(key,p);}   // everyone starts with 500 Nitro Coins
   await this.recoverRanks(uid,token,p);
@@ -123,10 +143,18 @@ export class Progress extends DurableObject{
  }
  // The primary transaction commits first. Retry a failed mirror on the next load,
  // including for players who leave immediately after earning or spending items.
+ async writeAccount(tx,uid,p){
+  await tx.put('p:'+uid,p);
+  await tx.put('lb:'+uid,publicRow(p,uid));
+  await tx.put('pending-copy:'+uid,p);
+ }
  async checkpoint(uid,p){
   if(await this.backup('put',uid,p)){
    p.bkRev=p.rev;
-   await this.ctx.storage.put('p:'+uid,p);
+   await this.ctx.storage.transaction(async tx=>{
+    await tx.put('p:'+uid,p);
+    await tx.put('pending-copy:'+uid,null);
+   });
   }
  }
  async backup(op,uid,p){
@@ -143,7 +171,7 @@ export class Progress extends DurableObject{
    return false;
   }
  }
- async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));});await this.checkpoint(uid,p);}
+ async save(uid,p){p.rev=(p.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,uid,p);});await this.checkpoint(uid,p);}
  async run(req){
   const path=new URL(req.url).pathname;
   if(path==='/bk-put'||path==='/bk-get'||path==='/bk-rank-source'){
@@ -174,7 +202,7 @@ export class Progress extends DurableObject{
    const {uid,room,mid,playlist}=await req.json();if(!ID.test(uid||'')||!/^np-m-[a-z0-9-]{1,50}$/.test(room||'')||!midOK.test(mid||'')||![1,2,3].includes(playlist))throw new ApiError('Invalid departure');
    const p=await this.ctx.storage.get('p:'+uid),key='match:'+uid+':'+room+':'+mid;if(!p||await this.ctx.storage.get(key))return reply({ok:true});
    const r=p.rk[playlist-1],d=Ranked.delta(r[0],r[0],false,r[1]);r[0]=Math.max(0,r[0]+d);r[1]++;r[3]++;p.ab=null;p.rev++;
-   await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));await tx.put(key,{forfeit:true,at:Date.now()});});await this.checkpoint(uid,p);return reply({ok:true});
+   await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,uid,p);await tx.put(key,{forfeit:true,at:Date.now()});});await this.checkpoint(uid,p);return reply({ok:true});
   }
   const {body:b,token,user}=await req.json();if(!user||!ID.test(user.uid))throw new ApiError('Invalid account',401);
   const uid=user.uid,p=await this.load(user,token),now=Date.now();const response=(extra={})=>reply({profile:cloud(p),rev:p.rev,...extra});
@@ -227,7 +255,7 @@ export class Progress extends DurableObject{
     const cur=await this.ctx.storage.get('p:'+id);
     if(cur&&!(cur.migratedAt>=since)){skipped.push(id);continue;}       // only accounts rebuilt after the loss
     const q={...rec,rev:Math.max(rec.rev||0,cur?.rev||0)+1};
-    await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+id,q);await tx.put('lb:'+id,publicRow(q,id));});await this.checkpoint(id,q);done.push(id);
+    await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,id,q);});await this.checkpoint(id,q);done.push(id);
    }
    return reply({done,skipped});
   }
@@ -347,7 +375,7 @@ export class Progress extends DurableObject{
    const q=to===uid?p:await this.ctx.storage.get('p:'+to);if(!q)throw new ApiError("That player hasn't opened the game since accounts moved to the new server",404);
    if(b.name==null){delete q.nameLock;}
    else{const nm=String(b.name).replace(/[^\p{L}\p{N} _.\-]/gu,'').trim().slice(0,14);if(nm.length<3)throw new ApiError('Names are 3 to 14 letters or numbers');if(badName(nm))throw new ApiError("That name isn't allowed");q.nameLock=nm;q.name=nm;}
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{name:q.name},at:now});});await this.checkpoint(to,q);return response({name:q.name,locked:!!q.nameLock});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,to,q);await tx.put(receiptKey,{action:b.action,result:{name:q.name},at:now});});await this.checkpoint(to,q);return response({name:q.name,locked:!!q.nameLock});}
    result={name:q.name,locked:!!q.nameLock};
   }else if(b.action==='admin-mmr'){
    // the admin gives (or takes away) MMR in one ranked playlist; it lands in that player's account straight away
@@ -357,7 +385,7 @@ export class Progress extends DurableObject{
    const q=to===uid?p:await this.ctx.storage.get('p:'+to);if(!q)throw new ApiError("That player hasn't opened the game since accounts moved to the new server",404);
    const r=q.rk[pl-1];r[0]=clamp(r[0]+amount,0,4000);if(r[1]>=5){r[4]=Math.max(r[4],Ranked.info(r[0]).idx);q.rt=Math.max(q.rt,Ranked.info(r[0]).tier);}
    q.mmrGift={amount,pl,mmr:r[0],note:String(b.note||'').slice(0,120),at:now};
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{mmr:r[0]},at:now});});await this.checkpoint(to,q);return response({mmr:r[0]});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,to,q);await tx.put(receiptKey,{action:b.action,result:{mmr:r[0]},at:now});});await this.checkpoint(to,q);return response({mmr:r[0]});}
    result={mmr:r[0]};
   }else if(b.action==='admin-inventory'||b.action==='admin-take'){
    // the admin looks at a player's items (admin-inventory) and takes one away (admin-take {uid, kind, i})
@@ -367,7 +395,7 @@ export class Progress extends DurableObject{
    if(b.action==='admin-inventory')return response({own:q.own,drops:q.drops});
    const k=String(b.kind||''),i=Number(b.i);if(!catalog[k]?.[i]||!Array.isArray(q.own[k])||!q.own[k].includes(i))throw new ApiError("They don't have that item",409);
    q.own[k]=q.own[k].filter(v=>v!==i);q.itemTaken={kind:k,i,at:now};
-   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+to,q);await tx.put('lb:'+to,publicRow(q,to));await tx.put(receiptKey,{action:b.action,result:{taken:true},at:now});});await this.checkpoint(to,q);return response({taken:true,own:q.own});}
+   if(q!==p){q.rev=(q.rev||0)+1;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,to,q);await tx.put(receiptKey,{action:b.action,result:{taken:true},at:now});});await this.checkpoint(to,q);return response({taken:true,own:q.own});}
    result={taken:true,own:q.own};
   }else if(b.action==='shop-buy'){
    // buy an item that is in the shop now (or was, up to 90 s ago: a purchase started just before the change still counts)
@@ -422,10 +450,10 @@ export class Progress extends DurableObject{
    const q=await this.ctx.storage.get('p:'+other);if(!q)throw new ApiError('Other player needs to refresh their inventory',409);
    const owns=(p,list)=>list.every(([k,i])=>p.own[k]?.includes(i));if(!owns(p,mine)||!owns(q,theirs))throw new ApiError('An offered item is no longer owned',409);if(!mine.every(([k,i])=>tradeOK(p,k,i))||!theirs.every(([k,i])=>tradeOK(q,k,i)))throw new ApiError("That item can't be traded: it's unlocked by level or rank",409);
    for(const [from,to,list]of [[p,q,mine],[q,p,theirs]])for(const[k,i]of list){from.own[k]=from.own[k].filter(v=>v!==i);if(!Array.isArray(to.own[k]))to.own[k]=[];if(!to.own[k].includes(i))to.own[k].push(i);}
-   p.rev++;q.rev++;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('p:'+other,q);await tx.put(key,{done:true,at:now});});await this.checkpoint(uid,p);await this.checkpoint(other,q);return response({traded:true});
+   p.rev++;q.rev++;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,uid,p);await this.writeAccount(tx,other,q);await tx.put(key,{done:true,at:now});});await this.checkpoint(uid,p);await this.checkpoint(other,q);return response({traded:true});
   }else throw new ApiError('Unknown progress action');
   // Write the state and the receipt atomically: a dropped response cannot duplicate a reward.
-  p.rev++;await this.ctx.storage.transaction(async tx=>{await tx.put('p:'+uid,p);await tx.put('lb:'+uid,publicRow(p,uid));await tx.put(receiptKey,{action:b.action,result,at:now});for(const[key,value]of Object.entries(extraWrites))await tx.put(key,value);});
+  p.rev++;await this.ctx.storage.transaction(async tx=>{await this.writeAccount(tx,uid,p);await tx.put(receiptKey,{action:b.action,result,at:now});for(const[key,value]of Object.entries(extraWrites))await tx.put(key,value);});
   await this.checkpoint(uid,p);
   return response(result);
  }
